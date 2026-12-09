@@ -16,8 +16,8 @@ test.describe("Sarathi E2E — Live Backend & Gemini Free Tier", () => {
     await page.goto("/");
 
     // 1. Demo authentication
-    await expect(page.getByText("Demo Analyst")).toBeVisible();
-    await page.getByRole("button", { name: /Demo Analyst/i }).click();
+    await expect(page.getByText("Delivery Analyst")).toBeVisible();
+    await page.getByRole("button", { name: /Delivery Analyst/i }).click();
 
     // 2. Overview Dashboard
     await expect(
@@ -38,7 +38,7 @@ test.describe("Sarathi E2E — Live Backend & Gemini Free Tier", () => {
     await expect(page.getByText("GitHub Connector")).toBeVisible();
     await expect(page.getByText("Teams Connector")).toBeVisible();
     await expect(page.getByText("Jira Connector")).toBeVisible();
-    await page.getByRole("button", { name: "Import All Fixtures" }).click();
+    await page.getByRole("button", { name: "Sync All Sources" }).click();
     await expect(
       page.getByText("Latest Ingestion Job Progress")
     ).toBeVisible({ timeout: 30_000 });
@@ -108,7 +108,7 @@ test.describe("Sarathi E2E — Live Backend & Gemini Free Tier", () => {
       page.getByRole("dialog", { name: "Evidence details" })
     ).toBeVisible({ timeout: 10_000 });
     await expect(
-      page.getByText("Normalized Active Source Excerpt")
+      page.getByText("Source Excerpt")
     ).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "06-evidence-drawer.png"),
@@ -341,7 +341,7 @@ test.describe("Sarathi Browser Security & Error-State Matrix", () => {
     });
 
     await page.goto("/");
-    await page.getByRole("button", { name: /Demo Analyst/i }).click();
+    await page.getByRole("button", { name: /Delivery Analyst/i }).click();
     await page.getByRole("button", { name: "Ask Sarathi" }).click();
 
     // GitHub, Teams, Jira single-source queries + XSS verification
@@ -381,7 +381,7 @@ test.describe("Sarathi Browser Security & Error-State Matrix", () => {
 
     // Sign out & switch to restricted principal (cached state cleared)
     await page.getByRole("button", { name: "Sign out" }).click();
-    await page.getByRole("button", { name: /Restricted Security Reader/i }).click();
+    await page.getByRole("button", { name: /Security Reader/i }).click();
     await expect(page.getByLabel("Authorized workspace")).toHaveValue(
       "demo-restricted"
     );

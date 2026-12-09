@@ -25,16 +25,16 @@ import { DeliveryEpisodesScreen } from "./screens/DeliveryEpisodesScreen";
 import { OverviewScreen } from "./screens/OverviewScreen";
 import { RetrievalInspectorScreen } from "./screens/RetrievalInspectorScreen";
 
-const DEMO_PRINCIPALS = [
+const WORKSPACE_ROLES = [
   {
     username: "demo-analyst",
-    label: "Demo Analyst",
-    description: "Authorized for Payment Gateway v2 workspace (demo-payment)",
+    label: "Delivery Analyst",
+    description: "Payment Platform workspace",
   },
   {
     username: "demo-restricted",
-    label: "Restricted Security Reader",
-    description: "Authorized only for Security & Compliance workspace (demo-restricted)",
+    label: "Security Reader",
+    description: "Security & Compliance workspace",
   },
 ];
 
@@ -153,7 +153,7 @@ export default function App() {
                 Sarathi
               </h1>
               <p className="text-xs text-stone-500">
-                Delivery Intelligence · Synthetic Demo Environment
+                Delivery Intelligence
               </p>
             </div>
           </div>
@@ -208,9 +208,9 @@ export default function App() {
 
           <div className="space-y-2.5">
             <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Select Demo Principal
+              Select Role
             </p>
-            {DEMO_PRINCIPALS.map((p) => (
+            {WORKSPACE_ROLES.map((p) => (
               <button
                 key={p.username}
                 type="button"
@@ -234,11 +234,6 @@ export default function App() {
               </button>
             ))}
           </div>
-
-          <p className="text-[11px] text-stone-500">
-            Server-controlled Row-Level Security (RLS) isolates each principal to its
-            authorized synthetic workspace.
-          </p>
         </div>
       </div>
     );

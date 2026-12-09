@@ -33,6 +33,8 @@
 | 09 | Frontend and browser integration | `APPROVED` | [module-09.md](./docs/test-reports/module-09.md) | `GREEN SIGNAL MODULE 09` (2026-12-03) |
 | 10 | Evaluation, security and performance | `APPROVED` | [module-10.md](./docs/test-reports/module-10.md) | `GREEN SIGNAL MODULE 10` (2026-12-03) |
 | 11 | Demo packaging and final acceptance | `PASSED — AWAITING HUMAN APPROVAL` | [module-11.md](./docs/test-reports/module-11.md) | Pending |
+| 12 | Production and Teams integration preflight | `APPROVED` | [module-12.md](./docs/test-reports/module-12.md) | `GREEN SIGNAL MODULE 12` (2026-12-09) |
+| 13 | Microsoft Teams bot foundation | `IN PROGRESS` | [module-13.md](./docs/test-reports/module-13.md) | Pending |
 
 ## Module 00 Sub-step Log
 

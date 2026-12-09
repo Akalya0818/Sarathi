@@ -202,7 +202,7 @@ export function AppShell({
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-800/20 bg-emerald-900/8 px-3 py-1 text-xs font-medium text-emerald-950">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-800" />
                 {activeWorkspace?.is_synthetic !== false
-                  ? "Synthetic demo"
+                  ? "Isolated workspace"
                   : "Authorized tenant"}
               </span>
 

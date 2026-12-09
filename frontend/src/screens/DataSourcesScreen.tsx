@@ -95,7 +95,7 @@ export function DataSourcesScreen({
             Data Sources
           </h1>
           <p className="mt-1 text-sm text-stone-600">
-            Manage authorized fixture imports and review live connector readiness.
+            Connect and synchronize your project sources.
           </p>
         </div>
 
@@ -118,7 +118,7 @@ export function DataSourcesScreen({
             {ingestingSource === "all" && (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             )}
-            Import All Fixtures
+            Sync All Sources
           </button>
         </div>
       </div>
@@ -151,7 +151,7 @@ export function DataSourcesScreen({
                         : "border border-emerald-200 bg-emerald-50 text-emerald-900"
                     }`}
                   >
-                    {src.mode}
+                    {src.mode === "fixture" ? "local" : src.mode}
                   </span>
                 </div>
 
@@ -200,7 +200,7 @@ export function DataSourcesScreen({
                 {ingestingSource === src.source_type && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 )}
-                Sync {formatSourceLabel(src.source_type)} Fixture
+                Sync {formatSourceLabel(src.source_type)}
               </button>
             </div>
           );

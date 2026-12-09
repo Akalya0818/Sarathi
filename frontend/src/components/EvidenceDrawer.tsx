@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
   ExternalLink,
   Link2,
   Loader2,
@@ -146,8 +145,7 @@ export function EvidenceDrawer({
                     {evidence.project_key} · {evidence.external_id}
                   </span>
                   <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-900">
-                    {evidence.is_synthetic ? "Synthetic fixture" : "Live record"} · Rev{" "}
-                    {evidence.revision_number}
+                    Rev {evidence.revision_number}
                   </span>
                 </div>
 
@@ -230,9 +228,9 @@ export function EvidenceDrawer({
                     <div className="inline-flex items-center gap-1.5 text-xs text-stone-500">
                       <Link2 className="h-3.5 w-3.5" />
                       <span>
-                        Internal fixture reference:{" "}
+                        Reference ID:{" "}
                         <code className="font-mono text-stone-700">
-                          sarathi://evidence/{evidence.record_id}
+                          {evidence.record_id}
                         </code>
                       </span>
                     </div>
@@ -242,19 +240,11 @@ export function EvidenceDrawer({
 
               <div className="rounded-lg border border-stone-200 bg-white p-4">
                 <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                  Normalized Active Source Excerpt
+                  Source Excerpt
                 </h4>
                 <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-stone-800">
                   {evidence.normalized_text}
                 </pre>
-              </div>
-
-              <div className="flex items-start gap-2 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] text-stone-600">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" />
-                <span>
-                  Source text is rendered as plain text only (no HTML/script execution)
-                  and re-authorized against PostgreSQL Row-Level Security on every open.
-                </span>
               </div>
             </>
           )}
