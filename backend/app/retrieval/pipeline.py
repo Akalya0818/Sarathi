@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chunking.service import get_authorized_parent_chunk
+from app.connectors.jira_mapping import expand_jira_key_aliases
 from app.embeddings.provider import EmbeddingProvider
 from app.retrieval.lexical import lexical_search
 from app.retrieval.reranker import RerankerProvider, RerankerTimeoutError
@@ -165,7 +166,8 @@ def _run_exact_jira_sql(
         SourceRecord.is_deleted.is_(False),
     ]
     if issue_keys and not is_count_query:
-        filters.append(JiraIssueState.issue_key.in_(issue_keys))
+        expanded_keys = expand_jira_key_aliases(workspace_id, issue_keys)
+        filters.append(JiraIssueState.issue_key.in_(expanded_keys))
 
     issues = (
         session.execute(

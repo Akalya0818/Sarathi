@@ -1,7 +1,7 @@
-# Sarathi — Microsoft Teams Integration Architecture (Proposed)
+# Sarathi — Microsoft Teams Integration Architecture
 
-**Status:** Module 12 Preflight Proposal (`PASSED — AWAITING HUMAN APPROVAL`)  
-**Target Branch:** `feature/sarathi-teams-production` (proposed; not yet created)
+**Status:** Module 14 Implemented (`PASSED — AWAITING HUMAN APPROVAL`; Module 12 & 13 `APPROVED`)
+**Target Branch:** `feature/sarathi-teams-production`
 
 ---
 

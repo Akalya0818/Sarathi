@@ -4,6 +4,15 @@
 **Target Branch:** `feature/sarathi-teams-production`  
 **Execution Rule:** Implement strictly one module at a time; pass all mandatory tests; obtain explicit `GREEN SIGNAL MODULE XX` before starting the next module.
 
+## Revised Execution Order & Dependency Graph (2026-12-10)
+
+```text
+Module 12 (APPROVED) -> Module 13 (APPROVED) -> Module 14 (APPROVED)
+  ├── [BLOCKED: Entra 403] Module 15 (Teams Registration & Packaging) -> Module 16 -> Module 17
+  └── [APPROVED INDEPENDENTLY] Module 18A (Live Jira Cloud Synthetic Pilot Integration)
+                                    └── Module 18B (Enterprise LLM & Remaining Live Connectors, after 17 + 18A) -> Module 19 -> Module 20
+```
+
 ---
 
 ## Module 12 — Production and Teams Preflight
@@ -60,9 +69,17 @@
 - **Acceptance Criteria:** 100% pass on audience-level isolation and enterprise identity tests.
 - **Approval Gate:** `GREEN SIGNAL MODULE 17`.
 
-## Module 18 — Approved Production Data and LLM Provider
+## Module 18A — Live Jira Cloud Synthetic Pilot Integration (Independent)
+- **Objective:** Connect Sarathi to the manually verified Free Jira Cloud workspace (`https://nithesraa006-1796886487744.atlassian.net`, `JIRA_PROJECT_KEY=PAY`, `JIRA_BOARD_ID=3`, Space: `Sarathi Payment Engineering`, Kanban, Free) in `live_synthetic` mode while Module 15 remains blocked on Entra 403, preserving all existing fixture connectors and RAG strategies.
+- **Tasks:** Research Jira Cloud REST v3 (`/rest/api/3/search/jql`, scoped API gateway `api.atlassian.com/ex/jira/{cloudId}`), configure separate short-lived seeding & read-only tokens in `backend/.env`, implement idempotent synthetic seeding with durable fixture-to-live issue key mapping, implement `live_synthetic` connector with comment/changelog pagination, incremental sync watermarks, `429 Retry-After` handling, and strict synthetic content-hash provenance verification.
+- **Dependencies:** `GREEN SIGNAL MODULE 14` (independent of Module 15–17 Entra registration).
+- **Security Requirements:** Scoped backend-only tokens, `PAY` project restriction, strict synthetic content-hash verification (any unverified/manual non-synthetic Jira edit quarantined from Gemini free tier with zero external LLM calls), no public webhooks or tunnels.
+- **Mandatory Tests:** Auth/401/403/404, unauthorized project rejection, JQL scope enforcement, pagination, idempotent seeding, fixture-to-live key mapping, ADF parsing, comments/changelogs, rate limits, incremental sync, deletion/permission reconciliation, exact Jira lookup, cross-source retrieval, RLS isolation, provenance quarantine, and full Teams bot/backend/frontend regression.
+- **Approval Gate:** `GREEN SIGNAL MODULE 18A`.
+
+## Module 18B — Approved Production Data and Enterprise LLM Provider
 - **Objective:** Integrate an enterprise-approved private LLM provider (e.g., Azure OpenAI or self-hosted Ollama on >= 16 GB RAM host) and scoped read-only production connectors (GitHub, Jira, approved Teams channels).
-- **Tasks:** Implement enterprise `LLMProvider` adapter, unlock provenance guard ONLY for approved enterprise LLM (never Gemini free tier), implement incremental sync + webhook/delta handling + Graph least-privilege ingestion.
+- **Tasks:** Implement enterprise `LLMProvider` adapter, unlock provenance guard ONLY for approved enterprise LLM (never Gemini free tier), implement incremental sync + webhook/delta handling + Graph least-privilege ingestion, and implement Jira Cloud API authentication, automated synthetic issue population (if authorized), and live Jira connector against the manually verified Free Jira Cloud workspace (`https://nithesraa006-1796886487744.atlassian.net`, `JIRA_PROJECT_KEY=PAY`, `JIRA_BOARD_ID=3`, Space: `Sarathi Payment Engineering`, Kanban, Free subscription, currently 1 user / 0 work items). Existing fixture connectors and all approved RAG strategies remain preserved until Module 18.
 - **Dependencies:** `GREEN SIGNAL MODULE 17`; approved enterprise LLM & scoped connector credentials.
 - **Security Requirements:** Gemini free tier permanently blocked from production/confidential data; secrets in managed vault; least-privilege Graph scopes only.
 - **Mandatory Tests:** Provenance guard blocks Gemini on production records (`0` calls), enterprise LLM grounded generation + citation validation, incremental sync & deletion/revocation propagation.

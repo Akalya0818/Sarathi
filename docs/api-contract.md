@@ -17,3 +17,5 @@ All `/api/v1/*` endpoints require `Authorization: Bearer <demo-token>` (except `
 | `POST /api/v1/query` | Execute or start async RAG query (`include_debug`, `async_mode`, `source_types`) |
 | `GET /api/v1/queries/{query_id}?workspace_id=...` | Poll async query stages with mandatory ACL & revision revalidation (`evidence_changed` if mutated) |
 | `GET /api/v1/evidence/{record_id}?workspace_id=...` | Fetch active authorized evidence excerpt, author, timestamps, revision, and safe locator |
+| `POST /api/v1/teams/query` | Service-to-service Teams RAG query submission (HMAC-SHA256 signed with `X-Sarathi-Service-Id`, `X-Sarathi-Timestamp`, `X-Sarathi-Nonce`, `X-Sarathi-Signature`; fail-closed pilot allowlist + synthetic question policy) |
+| `GET /api/v1/teams/queries/{query_id}` | Service-to-service Teams query status & validated result polling (HMAC-SHA256 signed; rechecks evidence revisions and authorization on poll) |

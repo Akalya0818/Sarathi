@@ -213,6 +213,9 @@ def extract_and_link_workspace_entities(
                 metadata={"status": js.status, "assignee": js.assignee},
             )
             jira_entities[js.issue_key] = (ent, js)
+            fkey_alias = rev.raw_payload.get("fixture_key")
+            if isinstance(fkey_alias, str) and fkey_alias and fkey_alias not in jira_entities:
+                jira_entities[fkey_alias] = (ent, js)
             record_entities[rec.id] = ent
             outcome.entities_by_source["jira"] += 1
 

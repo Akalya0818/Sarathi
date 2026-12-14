@@ -1,0 +1,129 @@
+{
+  "workspace_id": "demo-payment",
+  "jira_base_url": "https://nithesraa006-1796886487744.atlassian.net",
+  "jira_cloud_id": "62302185-8101-4933-9e34-3fd064c50c1c",
+  "project_key": "PAY",
+  "mappings": {
+    "PAY-104": {
+      "fixture_key": "PAY-104",
+      "live_key": "PAY-1",
+      "live_id": "10013",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-1",
+      "canonical_entity_id": "e0dfd624-495a-5a02-9c4e-8132bb91ea08",
+      "fixture_content_hash": "f478b3d69d69234119c65ee1858fcb94f69f27c8e787013aeb231b1b41f72938",
+      "recorded_assignee": "Aarav Mehta",
+      "recorded_status": "In Progress",
+      "mapped_board_status": "In Progress",
+      "mapped_priority": "High",
+      "seeded_comment_ids": [
+        "C-104-1"
+      ]
+    },
+    "PAY-105": {
+      "fixture_key": "PAY-105",
+      "live_key": "PAY-2",
+      "live_id": "10014",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-2",
+      "canonical_entity_id": "424f7ec5-4ff4-53e8-aaef-9496db865b13",
+      "fixture_content_hash": "7b4db97d8697868d4daae1cd32cb3f9c27ef91e739b5207874e0bdcda4b51368",
+      "recorded_assignee": "Aarav Mehta",
+      "recorded_status": "In Review",
+      "mapped_board_status": "In Review",
+      "mapped_priority": "High",
+      "seeded_comment_ids": []
+    },
+    "PAY-106": {
+      "fixture_key": "PAY-106",
+      "live_key": "PAY-3",
+      "live_id": "10015",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-3",
+      "canonical_entity_id": "ba61417f-dc23-5eee-9661-30269256c99d",
+      "fixture_content_hash": "0e0ebbe8551223875b1cce0f7d3278a5183c97af81f6585e59047613aae07892",
+      "recorded_assignee": "Kavita Rao (EM)",
+      "recorded_status": "Blocked",
+      "mapped_board_status": "In Progress",
+      "mapped_priority": "Highest",
+      "seeded_comment_ids": [
+        "C-106-1"
+      ]
+    },
+    "PAY-107": {
+      "fixture_key": "PAY-107",
+      "live_key": "PAY-4",
+      "live_id": "10016",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-4",
+      "canonical_entity_id": "1c1c7aaa-c80b-58f1-bdb0-a0fc933f7324",
+      "fixture_content_hash": "2d62daf568b50f478684fd9407f053e8db4ad8d658297ffc59c1b030b3195f84",
+      "recorded_assignee": "Rohan Verma",
+      "recorded_status": "Done",
+      "mapped_board_status": "Done",
+      "mapped_priority": "Medium",
+      "seeded_comment_ids": []
+    },
+    "PAY-108": {
+      "fixture_key": "PAY-108",
+      "live_key": "PAY-5",
+      "live_id": "10017",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-5",
+      "canonical_entity_id": "8b93df5a-ba99-5986-b1c0-2972c55044f9",
+      "fixture_content_hash": "d38f6bd88b6b2786ede3054d25257001ed2f477d801e10fe2ae2aef9bdd867d6",
+      "recorded_assignee": "Sneha Kulkarni",
+      "recorded_status": "Done",
+      "mapped_board_status": "Done",
+      "mapped_priority": "Medium",
+      "seeded_comment_ids": []
+    },
+    "PAY-109": {
+      "fixture_key": "PAY-109",
+      "live_key": "PAY-6",
+      "live_id": "10018",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-6",
+      "canonical_entity_id": "15622dee-01ee-5df9-9c91-ea17097d57ec",
+      "fixture_content_hash": "b5c59f64164f1f83660f18628cca3b9a604839587203f4b72a4b12e72cb53f3e",
+      "recorded_assignee": "Rohan Verma",
+      "recorded_status": "To Do",
+      "mapped_board_status": "To Do",
+      "mapped_priority": "Low",
+      "seeded_comment_ids": []
+    },
+    "PAY-110": {
+      "fixture_key": "PAY-110",
+      "live_key": "PAY-7",
+      "live_id": "10019",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-7",
+      "canonical_entity_id": "fd95a04b-85e6-5c14-a661-9a16fd7873a7",
+      "fixture_content_hash": "6ecd0707a226c26446b9a05dfa00c3f379faf2e9109d28c72f70e99c20f9ac4e",
+      "recorded_assignee": "Sneha Kulkarni",
+      "recorded_status": "In Progress",
+      "mapped_board_status": "In Progress",
+      "mapped_priority": "Medium",
+      "seeded_comment_ids": []
+    },
+    "PAY-111": {
+      "fixture_key": "PAY-111",
+      "live_key": "PAY-8",
+      "live_id": "10020",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-8",
+      "canonical_entity_id": "684532a6-28df-5957-8c83-a1762c759c21",
+      "fixture_content_hash": "c41140e1d8eacc03be0913ca3b044eee646725c67a9262e65be51e5c3cd3005b",
+      "recorded_assignee": "Vikram Joshi",
+      "recorded_status": "Done",
+      "mapped_board_status": "Done",
+      "mapped_priority": "Medium",
+      "seeded_comment_ids": []
+    },
+    "PAY-112": {
+      "fixture_key": "PAY-112",
+      "live_key": "PAY-9",
+      "live_id": "10021",
+      "live_url": "https://nithesraa006-1796886487744.atlassian.net/browse/PAY-9",
+      "canonical_entity_id": "660c5502-7a15-5e0e-83af-ab45fa3a2919",
+      "fixture_content_hash": "121adc39ec2b21311e3a90f37720062d8c5b45d50c089ecb75b33fdfedaea477",
+      "recorded_assignee": "Rohan Verma",
+      "recorded_status": "To Do",
+      "mapped_board_status": "To Do",
+      "mapped_priority": "Low",
+      "seeded_comment_ids": []
+    }
+  }
+}
