@@ -1,0 +1,60 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "1.0.0",
+  "id": "PENDING_TEAMS_APP_ID",
+  "developer": {
+    "name": "PearlThoughts",
+    "websiteUrl": "PENDING_COMPANY_WEBSITE_HTTPS_URL",
+    "privacyUrl": "PENDING_COMPANY_PRIVACY_HTTPS_URL",
+    "termsOfUseUrl": "PENDING_COMPANY_TERMS_HTTPS_URL"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "Sarathi",
+    "full": "Sarathi — AI Delivery Assistant"
+  },
+  "description": {
+    "short": "Evidence-grounded delivery intelligence assistant",
+    "full": "Sarathi answers delivery questions in Microsoft Teams with source-grounded citations from GitHub, Microsoft Teams, and Jira using verified workspace permissions."
+  },
+  "accentColor": "#0F3D2E",
+  "bots": [
+    {
+      "botId": "PENDING_TEAMS_BOT_ID",
+      "scopes": [
+        "personal",
+        "team",
+        "groupChat"
+      ],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": [
+            "personal",
+            "team",
+            "groupChat"
+          ],
+          "commands": [
+            {
+              "title": "What is the current status of PAY-104?",
+              "description": "Look up exact recorded Jira status for PAY-104"
+            },
+            {
+              "title": "Why is PAY-104's Friday release at risk even though Jira says In Progress?",
+              "description": "Cross-source delivery risk analysis across GitHub, Teams, and Jira"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": [],
+  "validDomains": [
+    "PENDING_DEV_TUNNEL_DOMAIN"
+  ]
+}

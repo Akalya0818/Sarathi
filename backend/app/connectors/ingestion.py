@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import PROJECT_ROOT
 from app.connectors.base import BaseConnector, ConnectorError, ConnectorResult
 from app.connectors.github import GitHubFixtureConnector
-from app.connectors.jira import JiraFixtureConnector
+from app.connectors.jira import JiraFixtureConnector, JiraLiveConnector
+from app.connectors.jira_mapping import load_jira_live_mapping
 from app.connectors.teams import TeamsFixtureConnector
 from app.storage.models import (
     DeliveryEvent,
@@ -96,6 +97,63 @@ def build_builtin_fixture_scope(workspace_id: str, source_type: str) -> tuple[Ba
     raise ConnectorError(f"Unsupported source_type: {source_type}")
 
 
+def build_live_jira_synthetic_scope(
+    settings,
+    workspace_id: str,
+    *,
+    since_updated: str | None = None,
+    approved_content_hashes: set[str] | None = None,
+) -> tuple[JiraLiveConnector, dict[str, Any]]:
+    """Build the scoped JiraLiveConnector (live_synthetic) using JIRA_READ_TOKEN only."""
+    if workspace_id != "demo-payment":
+        raise ConnectorError(
+            f"Live synthetic Jira pilot only supports demo-payment, not '{workspace_id}'"
+        )
+    meta = WORKSPACE_FIXTURE_SCOPES[workspace_id]
+    email = settings.jira_user_email.strip()
+    token = (
+        settings.jira_read_token.get_secret_value().strip()
+        if settings.jira_read_token
+        else ""
+    )
+    if not email or not token:
+        raise ConnectorError(
+            "JIRA_USER_EMAIL and JIRA_READ_TOKEN are required for live_synthetic mode"
+        )
+
+    import base64
+
+    auth_hdr = "Basic " + base64.b64encode(f"{email}:{token}".encode()).decode("ascii")
+    if settings.jira_auth_mode == "scoped_gateway":
+        if not settings.jira_cloud_id.strip():
+            raise ConnectorError("JIRA_CLOUD_ID is required for scoped_gateway mode")
+        api_base = f"https://api.atlassian.com/ex/jira/{settings.jira_cloud_id.strip()}"
+    else:
+        if not settings.jira_base_url.strip():
+            raise ConnectorError("JIRA_BASE_URL is required for direct_basic mode")
+        api_base = settings.jira_base_url.strip().rstrip("/")
+
+    mapping_path = Path(settings.jira_mapping_path) if settings.jira_mapping_path else None
+    connector = JiraLiveConnector(
+        base_url=api_base,
+        auth_header=auth_hdr,
+        browse_base_url=settings.jira_base_url.strip() or api_base,
+        approved_project_key=settings.jira_project_key.strip() or "PAY",
+        mode="live_synthetic",
+        mapping_doc=load_jira_live_mapping(mapping_path),
+        approved_content_hashes=approved_content_hashes,
+    )
+    scope: dict[str, Any] = {
+        "workspace_id": workspace_id,
+        "access_scope_key": meta["access_scope_key"],
+        "project_key": settings.jira_project_key.strip() or "PAY",
+        "fetch_details": True,
+    }
+    if since_updated:
+        scope["since_updated"] = since_updated
+    return connector, scope
+
+
 def run_connector_ingestion(
     session_factory: sessionmaker[Session],
     *,
@@ -157,9 +215,11 @@ def run_connector_ingestion(
         with session.begin():
             set_rls_context(session, workspace_id, scope_keys)
 
-            # Server-controlled provenance: if non-synthetic data is ingested,
-            # mark the workspace non-synthetic so Gemini free-tier guard blocks it.
-            if not all_synthetic:
+            # Server-controlled provenance: if non-synthetic data is ingested in
+            # general/unverified mode, mark workspace non-synthetic. In live_synthetic
+            # mode, unverified records are quarantined per-revision (is_synthetic=False)
+            # and blocked by provenance_guard.
+            if not all_synthetic and connector.mode != "live_synthetic":
                 ws = session.get(Workspace, workspace_id)
                 if ws is not None:
                     ws.is_synthetic = False
@@ -261,7 +321,20 @@ def run_connector_ingestion(
                         tombstoned += 1
 
             now = datetime.now(UTC)
-            active_count = len(seen_external_ids)
+            if result.authoritative_snapshot:
+                active_count = len(seen_external_ids)
+            else:
+                active_count = len(
+                    session.execute(
+                        select(SourceRecord.id).where(
+                            SourceRecord.workspace_id == workspace_id,
+                            SourceRecord.source_type == connector.source_type,
+                            SourceRecord.is_deleted.is_(False),
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
 
             sync = session.execute(
                 select(SyncStatus).where(

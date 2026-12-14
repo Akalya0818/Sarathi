@@ -33,6 +33,20 @@
 | 09 | Frontend and browser integration | `APPROVED` | [module-09.md](./docs/test-reports/module-09.md) | `GREEN SIGNAL MODULE 09` (2026-12-03) |
 | 10 | Evaluation, security and performance | `APPROVED` | [module-10.md](./docs/test-reports/module-10.md) | `GREEN SIGNAL MODULE 10` (2026-12-03) |
 | 11 | Demo packaging and final acceptance | `PASSED — AWAITING HUMAN APPROVAL` | [module-11.md](./docs/test-reports/module-11.md) | Pending |
+| 12 | Production and Teams integration preflight | `APPROVED` | [module-12.md](./docs/test-reports/module-12.md) | `GREEN SIGNAL MODULE 12` (2026-12-09) |
+| 13 | Microsoft Teams bot foundation | `APPROVED` | [module-13.md](./docs/test-reports/module-13.md) | `GREEN SIGNAL MODULE 13` (2026-12-10) |
+| 14 | Sarathi RAG backend integration | `APPROVED` | [module-14.md](./docs/test-reports/module-14.md) | `GREEN SIGNAL MODULE 14` (2026-12-10) |
+| 15 | Teams app registration and packaging | `BLOCKED — ADMIN APPROVAL REQUIRED` | [module-15.md](./docs/test-reports/module-15.md) | Pending |
+| 18A | Live Jira Cloud synthetic pilot integration | `IN PROGRESS (AT CREDENTIAL GATE)` | [module-18a.md](./docs/test-reports/module-18a.md) | Pending |
+
+## Manager & Pilot Environment Notes (2026-12-10)
+
+- **Teams Pilot Channel & Dev Tunnel Auth:** Manager confirmed using the existing PearlThoughts Microsoft Teams channel for Sarathi testing. `devtunnel.exe user show` verified `Logged in as Nithes@pearlthoughts.com using Microsoft.` (`C:\Users\ADMIN\AppData\Local\Microsoft\WinGet\Packages\Microsoft.devtunnel_Microsoft.Winget.Source_8wekyb3d8bbwe\devtunnel.exe`). Entra app registration remains `BLOCKED — ADMIN APPROVAL REQUIRED` (`AAD app: 403 Forbidden`); no public tunnel has been created or started.
+- **Free Jira Cloud Setup (Manual Verification Complete — Integration Deferred to Module 18):**
+  - `JIRA_BASE_URL=https://nithesraa006-1796886487744.atlassian.net`
+  - `JIRA_PROJECT_KEY=PAY` | `JIRA_BOARD_ID=3`
+  - Space: `Sarathi Payment Engineering` | Board type: `Kanban` | Subscription: `Free` (1 user, 0 work items)
+  - Jira API authentication, automated synthetic issue population, and live Jira connector implementation are **deferred to Module 18**; existing fixture connector and all approved RAG strategies are preserved.
 
 ## Module 00 Sub-step Log
 

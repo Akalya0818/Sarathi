@@ -1,0 +1,6 @@
+microsoft-teams-apps==2.2.0
+microsoft-teams-api==2.2.2
+httpx==0.29.0
+pydantic-settings==2.16.4
+pytest==9.2.0
+ruff==0.17.6

@@ -53,7 +53,7 @@ def test_full_three_source_fixture_ingestion_and_idempotency() -> None:
     )
     assert resp1.status_code == 202, resp1.text
     jobs1 = {j["source_type"]: j for j in resp1.json()["jobs"]}
-    assert jobs1["github"]["total_records"] == 6
+    assert jobs1["github"]["total_records"] == 7
     assert jobs1["teams"]["total_records"] == 3
     assert jobs1["jira"]["total_records"] == 9
     assert all(j["is_synthetic"] is True for j in jobs1.values())
@@ -83,7 +83,7 @@ def test_full_three_source_fixture_ingestion_and_idempotency() -> None:
     src_resp = client.get("/api/v1/sources?workspace_id=demo-payment", headers=headers)
     assert src_resp.status_code == 200
     by_src = {s["source_type"]: s for s in src_resp.json()}
-    assert by_src["github"]["record_count"] == 6
+    assert by_src["github"]["record_count"] == 7
     assert by_src["teams"]["record_count"] == 3
     assert by_src["jira"]["record_count"] == 9
     assert by_src["github"]["mode"] == "fixture"
@@ -113,7 +113,7 @@ def test_full_three_source_fixture_ingestion_and_idempotency() -> None:
                 if r.source_type == "jira" and r.external_id.startswith("PAY-1")
                 and len(r.external_id) == 7
             ]
-            assert len(gh_fixture) == 6
+            assert len(gh_fixture) == 7
             assert len(teams_fixture) == 3
             assert len(jira_fixture) == 9
 

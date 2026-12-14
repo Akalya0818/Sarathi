@@ -81,8 +81,7 @@ export function DeliveryEpisodesScreen({
             Delivery Episodes
           </h1>
           <p className="mt-1 text-sm text-stone-600">
-            Issue-centric cross-source intelligence linking GitHub, Teams, and Jira.
-            Read-only: no automatic writebacks or commitment acceptance.
+            Issue-centric delivery tracking across GitHub, Teams, and Jira.
           </p>
         </div>
 

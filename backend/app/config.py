@@ -62,6 +62,22 @@ class Settings(BaseSettings):
     allow_live_connectors: bool = False
     github_base_url: str = "https://api.github.com"
     jira_base_url: str = ""
+    jira_connector_mode: Literal["fixture", "live_synthetic"] = "fixture"
+    jira_cloud_id: str = ""
+    jira_auth_mode: Literal["scoped_gateway", "direct_basic"] = "scoped_gateway"
+    jira_project_key: str = "PAY"
+    jira_board_id: int = 3
+    jira_user_email: str = ""
+    jira_read_token: SecretStr | None = None
+    jira_mapping_path: str = ""
+
+    teams_service_id: str = "sarathi-teams-bot"
+    teams_service_secret: SecretStr | None = None
+    teams_signature_ttl_seconds: int = Field(default=60, ge=10, le=300)
+    teams_pilot_user_ids: str = "user-1,playground-user,pilot-analyst"
+    teams_pilot_shared_conversations: str = (
+        "conv-pilot-team,conv-pilot-group,playground-channel,playground-group"
+    )
 
     @field_validator("app_host")
     @classmethod

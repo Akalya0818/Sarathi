@@ -59,6 +59,11 @@ const SUGGESTED_QUESTIONS: Array<{
     question: "Who approved the production release for PAY-104?",
     sources: [],
   },
+  {
+    label: "RAG architecture: How Sarathi works",
+    question: "What is RAG and how does Sarathi's RAG pipeline work?",
+    sources: ["github"],
+  },
 ];
 
 const PIPELINE_STAGES: Array<{ id: string; label: string }> = [
@@ -240,7 +245,7 @@ export function AskSarathiScreen({
           Ask Sarathi
         </h1>
         <p className="mt-1 text-sm text-stone-600">
-          Understand delivery risks across your connected synthetic sources.
+          Understand delivery risks across your connected sources.
         </p>
       </div>
 
@@ -283,7 +288,7 @@ export function AskSarathiScreen({
           {/* Suggested questions */}
           <div className="rounded-lg border border-stone-200 bg-white p-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Approved Synthetic Demo Questions
+              Suggested Questions
             </p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTED_QUESTIONS.map((sq) => (
@@ -367,11 +372,6 @@ export function AskSarathiScreen({
                 </button>
               )}
             </div>
-
-            <p className="text-[11px] text-stone-500">
-              Synthetic-only provenance guard active: confidential or live company
-              queries are blocked server-side before any Gemini API call.
-            </p>
           </form>
 
           {error && (
@@ -561,8 +561,7 @@ export function AskSarathiScreen({
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px] text-stone-500">
                 <span>
-                  Freshness: {lastResult.freshness?.mode ?? "fixture"} · as of{" "}
-                  {formatTimestamp(lastResult.freshness?.as_of)}
+                  Updated {formatTimestamp(lastResult.freshness?.as_of)}
                 </span>
                 <span>
                   End-to-end:{" "}

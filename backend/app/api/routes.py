@@ -18,10 +18,19 @@ from app.auth.service import (
     issue_demo_token,
     resolve_principal_from_header,
 )
+from app.auth.teams_service import (
+    is_approved_synthetic_question,
+    resolve_teams_pilot_identity,
+    verify_service_request,
+)
 from app.chunking.service import list_authorized_chunks
 from app.config import Settings, get_settings
 from app.connectors.base import ConnectorError
-from app.connectors.ingestion import build_builtin_fixture_scope, run_connector_ingestion
+from app.connectors.ingestion import (
+    build_builtin_fixture_scope,
+    build_live_jira_synthetic_scope,
+    run_connector_ingestion,
+)
 from app.delivery.episodes import build_workspace_episodes, list_authorized_episodes
 from app.embeddings.provider import BgeSmallOnnxProvider
 from app.generation.orchestrator import QueryJobManager, execute_rag_query
@@ -221,6 +230,15 @@ class QueryPollOut(BaseModel):
     result: QueryResponseOut | None = None
 
 
+class TeamsQueryRequest(BaseModel):
+    """Signed service-to-service Teams query request."""
+
+    question: str = Field(..., min_length=1, max_length=500)
+    workspace_id: str | None = Field(default=None, max_length=64)
+    source_types: list[Literal["github", "teams", "jira"]] | None = None
+    async_mode: bool = True
+
+
 def _get_session_factory(request: Request) -> sessionmaker[Session]:
     return request.app.state.session_factory
 
@@ -324,6 +342,7 @@ def get_sources(
 def start_ingestion(
     body: IngestionRequest,
     request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
     principal_info: tuple[uuid.UUID, str] = Depends(resolve_principal_from_header),
 ) -> IngestionResponse:
     """Run authorized fixture ingestion for the requested workspace and sources."""
@@ -343,7 +362,14 @@ def start_ingestion(
     jobs: list[IngestionJobSummary] = []
     for src in body.source_types:
         try:
-            connector, scope = build_builtin_fixture_scope(ctx.workspace_id, src)
+            if (
+                src == "jira"
+                and ctx.workspace_id == "demo-payment"
+                and settings.jira_connector_mode == "live_synthetic"
+            ):
+                connector, scope = build_live_jira_synthetic_scope(settings, ctx.workspace_id)
+            else:
+                connector, scope = build_builtin_fixture_scope(ctx.workspace_id, src)
             outcome = run_connector_ingestion(
                 session_factory,
                 workspace_id=ctx.workspace_id,
@@ -733,6 +759,230 @@ def poll_query(
         pkt = job.packet
 
     # Mandatory authorization + evidence revision recheck on every poll
+    if pkt is not None and resp.status == "answered":
+        with session_factory() as session:
+            with session.begin():
+                set_rls_context(session, ctx.workspace_id, ctx.scope_keys)
+                still_valid, _ = recheck_packet_freshness_and_auth(
+                    session,
+                    principal_id=principal_id,
+                    workspace_id=ctx.workspace_id,
+                    packet=pkt,
+                )
+                if not still_valid:
+                    resp = QueryResponseOut(
+                        query_id=resp.query_id,
+                        status="evidence_changed",
+                        stage="completed",
+                        route=resp.route,
+                        limitations=[
+                            "Authorization or evidence revisions changed since generation."
+                        ],
+                        freshness=resp.freshness,
+                        generation=resp.generation,
+                        timings_ms=resp.timings_ms,
+                    )
+
+    return QueryPollOut(
+        query_id=job.query_id, stage="completed", completed=True, result=resp
+    )
+
+
+async def _authorize_teams_service_call(
+    request: Request,
+    settings: Settings,
+    *,
+    requested_workspace_id: str | None = None,
+):
+    body_bytes = await request.body()
+    tenant_id = request.headers.get("X-Teams-Tenant-Id", "")
+    user_id = request.headers.get("X-Teams-User-Id", "")
+    conv_type = request.headers.get("X-Teams-Conversation-Type", "")
+    conv_id = request.headers.get("X-Teams-Conversation-Id", "")
+
+    verify_service_request(
+        settings=settings,
+        service_id=request.headers.get("X-Sarathi-Service-Id"),
+        timestamp_hdr=request.headers.get("X-Sarathi-Timestamp"),
+        nonce_hdr=request.headers.get("X-Sarathi-Nonce"),
+        signature_hdr=request.headers.get("X-Sarathi-Signature"),
+        method=request.method,
+        path=request.url.path,
+        query_string=request.url.query,
+        body_bytes=body_bytes,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        conversation_type=conv_type,
+        conversation_id=conv_id,
+    )
+
+    identity_ctx = resolve_teams_pilot_identity(
+        settings,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        conversation_type=conv_type,
+        conversation_id=conv_id,
+        requested_workspace_id=requested_workspace_id,
+    )
+
+    session_factory = _get_session_factory(request)
+    with session_factory() as session:
+        with session.begin():
+            ensure_demo_seed_data(session)
+            principal = session.execute(
+                select(Principal).where(Principal.username == identity_ctx.principal_username)
+            ).scalar_one_or_none()
+            if principal is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Mapped principal not found",
+                )
+            ws_ctx = authorize_workspace_access(
+                session,
+                principal.id,
+                principal.username,
+                identity_ctx.workspace_id,
+            )
+    return principal.id, principal.username, ws_ctx, identity_ctx
+
+
+@router.post("/teams/query")
+async def run_teams_query(
+    body: TeamsQueryRequest,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+):
+    """Authenticated service-to-service RAG query endpoint for sarathi-teams-bot."""
+    principal_id, _username, ctx, identity_ctx = await _authorize_teams_service_call(
+        request,
+        settings,
+        requested_workspace_id=body.workspace_id,
+    )
+
+    if not is_approved_synthetic_question(body.question):
+        return QueryResponseOut(
+            query_id=str(uuid.uuid4()),
+            status="insufficient_evidence",
+            stage="completed",
+            route="policy_blocked",
+            limitations=[
+                "Unsupported free-text question: Sarathi is operating in synthetic pilot "
+                "mode and accepts approved synthetic questions or exact PAY-1xx status queries."
+            ],
+            freshness={"mode": "fixture"},
+            generation={"provider": "policy_guard", "model": "none"},
+            timings_ms={"total_ms": 0.0},
+        )
+
+    req_sources: tuple[str, ...] | None = None
+    if body.source_types:
+        for src in body.source_types:
+            if src not in ctx.allowed_sources:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Source '{src}' is not permitted for this principal",
+                )
+        req_sources = tuple(body.source_types)
+
+    session_factory = _get_session_factory(request)
+    emb, reranker, llm = _get_runtime_providers(request, settings)
+    job_mgr: QueryJobManager = request.app.state.query_jobs
+
+    if not body.async_mode:
+        resp, _ = execute_rag_query(
+            session_factory,
+            settings=settings,
+            principal_id=principal_id,
+            workspace_id=ctx.workspace_id,
+            scope_keys=ctx.scope_keys,
+            question=body.question,
+            embedding_provider=emb,
+            reranker=reranker,
+            llm_provider=llm,
+            source_types=req_sources,
+            include_debug=False,
+        )
+        return resp
+
+    try:
+        job = job_mgr.create_job(principal_id, ctx.workspace_id)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        ) from exc
+
+    owners = getattr(request.app.state, "teams_job_owners", None)
+    if owners is None:
+        owners = {}
+        request.app.state.teams_job_owners = owners
+    owners[job.query_id] = (
+        identity_ctx.tenant_id,
+        identity_ctx.user_id,
+        identity_ctx.conversation_id,
+    )
+
+    def _worker() -> None:
+        resp, pkt = execute_rag_query(
+            session_factory,
+            settings=settings,
+            principal_id=principal_id,
+            workspace_id=ctx.workspace_id,
+            scope_keys=ctx.scope_keys,
+            question=body.question,
+            embedding_provider=emb,
+            reranker=reranker,
+            llm_provider=llm,
+            source_types=req_sources,
+            include_debug=False,
+            query_id=job.query_id,
+            job_ref=job,
+        )
+        with job.lock:
+            job.packet = pkt
+            job.response = resp
+            job.stage = "completed"
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return QueryPollOut(query_id=job.query_id, stage=job.stage, completed=False, result=None)
+
+
+@router.get("/teams/queries/{query_id}", response_model=QueryPollOut)
+async def poll_teams_query(
+    query_id: str,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> QueryPollOut:
+    """Authenticated async Teams query polling with mandatory ACL & freshness recheck."""
+    principal_id, _username, ctx, identity_ctx = await _authorize_teams_service_call(
+        request, settings
+    )
+    session_factory = _get_session_factory(request)
+    job_mgr: QueryJobManager = request.app.state.query_jobs
+    job = job_mgr.get_job(query_id)
+    owners = getattr(request.app.state, "teams_job_owners", {})
+    owner_key = owners.get(query_id)
+    expected_owner = (
+        identity_ctx.tenant_id,
+        identity_ctx.user_id,
+        identity_ctx.conversation_id,
+    )
+    if (
+        job is None
+        or job.principal_id != principal_id
+        or job.workspace_id != ctx.workspace_id
+        or owner_key != expected_owner
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Query job not found")
+
+    with job.lock:
+        if job.response is None:
+            return QueryPollOut(
+                query_id=job.query_id, stage=job.stage, completed=False, result=None
+            )
+        resp = job.response
+        pkt = job.packet
+
     if pkt is not None and resp.status == "answered":
         with session_factory() as session:
             with session.begin():

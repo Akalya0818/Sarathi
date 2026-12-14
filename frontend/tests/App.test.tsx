@@ -134,10 +134,10 @@ describe("Sarathi App component & API error states", () => {
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText("Demo Analyst")).toBeInTheDocument();
+      expect(screen.getByText("Delivery Analyst")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText("Demo Analyst"));
+    fireEvent.click(screen.getByText("Delivery Analyst"));
 
     await waitFor(() => {
       expect(screen.getByText("GitHub Documents")).toBeInTheDocument();
