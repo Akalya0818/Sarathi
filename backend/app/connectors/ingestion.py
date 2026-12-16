@@ -13,10 +13,15 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import PROJECT_ROOT
 from app.connectors.base import BaseConnector, ConnectorError, ConnectorResult
-from app.connectors.github import GitHubFixtureConnector
+from app.connectors.github import GitHubFixtureConnector, GitHubLiveConnector
+from app.connectors.github_mapping import load_github_live_mapping
 from app.connectors.jira import JiraFixtureConnector, JiraLiveConnector
 from app.connectors.jira_mapping import load_jira_live_mapping
-from app.connectors.teams import TeamsFixtureConnector
+from app.connectors.teams import (
+    ClientCredentialsTokenProvider,
+    TeamsFixtureConnector,
+    TeamsLiveConnector,
+)
 from app.storage.models import (
     DeliveryEvent,
     IndexJob,
@@ -154,6 +159,105 @@ def build_live_jira_synthetic_scope(
     return connector, scope
 
 
+def build_live_github_synthetic_scope(
+    settings,
+    workspace_id: str,
+    *,
+    since_commit: str | None = None,
+    approved_sha256_by_path: dict[str, str] | None = None,
+) -> tuple[GitHubLiveConnector, dict[str, Any]]:
+    """Build scoped GitHubLiveConnector (live_synthetic) using GITHUB_READ_TOKEN only."""
+    if workspace_id != "demo-payment":
+        raise ConnectorError(
+            f"Live synthetic GitHub pilot only supports demo-payment, not '{workspace_id}'"
+        )
+    meta = WORKSPACE_FIXTURE_SCOPES[workspace_id]
+    repo = settings.github_repository.strip()
+    branch = settings.github_branch.strip() or "main"
+    path_prefix = settings.github_path_prefix.strip("/") or "docs"
+    token = (
+        settings.github_read_token.get_secret_value().strip()
+        if settings.github_read_token
+        else ""
+    )
+    if not repo or not token:
+        raise ConnectorError(
+            "GITHUB_REPOSITORY and GITHUB_READ_TOKEN are required for live_synthetic mode"
+        )
+
+    mapping_path = Path(settings.github_mapping_path) if settings.github_mapping_path else None
+    connector = GitHubLiveConnector(
+        base_url=settings.github_base_url,
+        token=token,
+        approved_repository=repo,
+        approved_branch=branch,
+        mode="live_synthetic",
+        mapping_doc=load_github_live_mapping(mapping_path),
+        approved_sha256_by_path=approved_sha256_by_path,
+    )
+    scope: dict[str, Any] = {
+        "workspace_id": workspace_id,
+        "access_scope_key": meta["access_scope_key"],
+        "project_key": meta["project_key"],
+        "repository": repo,
+        "ref": branch,
+        "path": path_prefix,
+    }
+    if since_commit:
+        scope["since_commit"] = since_commit
+    return connector, scope
+
+
+def build_live_teams_graph_scope(
+    settings,
+    workspace_id: str,
+    *,
+    token_provider=None,
+) -> tuple[TeamsLiveConnector, dict[str, Any]]:
+    """Build allowlisted Microsoft Graph TeamsLiveConnector (live_unverified)."""
+    if workspace_id != "demo-payment":
+        raise ConnectorError(
+            f"Live Teams Graph pilot only supports demo-payment, not '{workspace_id}'"
+        )
+    meta = WORKSPACE_FIXTURE_SCOPES[workspace_id]
+    tenant_id = settings.teams_graph_tenant_id.strip()
+    teams = [t.strip() for t in settings.teams_graph_allowed_team_ids.split(",") if t.strip()]
+    channels = [c.strip() for c in settings.teams_graph_allowed_channel_ids.split(",") if c.strip()]
+    if not (tenant_id and teams and channels):
+        raise ConnectorError(
+            "TEAMS_GRAPH_TENANT_ID, TEAMS_GRAPH_ALLOWED_TEAM_IDS, and "
+            "TEAMS_GRAPH_ALLOWED_CHANNEL_IDS are required for live Teams Graph mode"
+        )
+    if token_provider is None:
+        secret = (
+            settings.teams_graph_client_secret.get_secret_value().strip()
+            if settings.teams_graph_client_secret
+            else ""
+        )
+        token_provider = ClientCredentialsTokenProvider(
+            tenant_id=tenant_id,
+            client_id=settings.teams_graph_client_id.strip(),
+            client_secret=secret,
+        )
+    connector = TeamsLiveConnector(
+        graph_base_url=settings.teams_graph_base_url,
+        token_provider=token_provider,
+        allowed_tenant_ids={tenant_id},
+        allowed_team_ids=set(teams),
+        allowed_channel_ids=set(channels),
+    )
+    scope: dict[str, Any] = {
+        "workspace_id": workspace_id,
+        "access_scope_key": meta["access_scope_key"],
+        "project_key": meta["project_key"],
+        "tenant_id": tenant_id,
+        "team_id": teams[0],
+        "channel_id": channels[0],
+        "channel_name": "payment-release-standup",
+    }
+    return connector, scope
+
+
 def run_connector_ingestion(
     session_factory: sessionmaker[Session],
     *,
@@ -161,19 +265,23 @@ def run_connector_ingestion(
     scope_keys: tuple[str, ...],
     connector: BaseConnector,
     scope: dict[str, Any],
+    existing_job_id: uuid.UUID | None = None,
 ) -> IngestionOutcome:
     """Execute connector.fetch and persist normalized records atomically under RLS."""
-    with session_factory() as session:
-        with session.begin():
-            set_rls_context(session, workspace_id, scope_keys)
-            job = enqueue_bounded_job(
-                session,
-                workspace_id=workspace_id,
-                job_type=f"ingest_{connector.source_type}",
-            )
-            job.status = "running"
-            job.started_at = datetime.now(UTC)
-            job_id = job.id
+    if existing_job_id is not None:
+        job_id = existing_job_id
+    else:
+        with session_factory() as session:
+            with session.begin():
+                set_rls_context(session, workspace_id, scope_keys)
+                job = enqueue_bounded_job(
+                    session,
+                    workspace_id=workspace_id,
+                    job_type=f"ingest_{connector.source_type}",
+                )
+                job.status = "running"
+                job.started_at = datetime.now(UTC)
+                job_id = job.id
 
     try:
         result: ConnectorResult = connector.fetch(scope)
@@ -227,6 +335,7 @@ def run_connector_ingestion(
             new_revisions = 0
             seen_external_ids: set[str] = set()
 
+            tombstoned = 0
             for item in result.records:
                 if item.workspace_id != workspace_id:
                     raise ConnectorError("Record workspace_id mismatch")
@@ -234,6 +343,22 @@ def run_connector_ingestion(
                     raise ConnectorError(
                         f"Record scope '{item.access_scope_key}' outside authorized scopes"
                     )
+
+                if item.is_deleted:
+                    existing_del = session.execute(
+                        select(SourceRecord).where(
+                            SourceRecord.workspace_id == workspace_id,
+                            SourceRecord.source_type == item.source_type,
+                            SourceRecord.external_id == item.external_id,
+                            SourceRecord.is_deleted.is_(False),
+                        )
+                    ).scalar_one_or_none()
+                    if existing_del is not None:
+                        tombstone_source_record(
+                            session, workspace_id=workspace_id, record_id=existing_del.id
+                        )
+                        tombstoned += 1
+                    continue
 
                 seen_external_ids.add(item.external_id)
                 record, _, created_rev = upsert_source_record_revision(
@@ -300,7 +425,6 @@ def run_connector_ingestion(
                             )
                         )
 
-            tombstoned = 0
             if result.authoritative_snapshot:
                 existing_records = (
                     session.execute(
@@ -360,12 +484,13 @@ def run_connector_ingestion(
                 sync.last_error = None
                 sync.record_count = active_count
 
-            job = session.get(IndexJob, job_id)
-            if job is not None:
-                job.status = "completed"
-                job.total_items = active_count
-                job.processed_items = active_count
-                job.finished_at = now
+            if existing_job_id is None:
+                job = session.get(IndexJob, job_id)
+                if job is not None:
+                    job.status = "completed"
+                    job.total_items = active_count
+                    job.processed_items = active_count
+                    job.finished_at = now
 
             return IngestionOutcome(
                 job_id=job_id,

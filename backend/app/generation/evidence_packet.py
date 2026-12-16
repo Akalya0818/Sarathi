@@ -43,14 +43,17 @@ class EvidencePacket:
             return "NO_AUTHORIZED_EVIDENCE_FOUND"
         blocks: list[str] = []
         for item in self.items:
-            keys_str = ", ".join(item.issue_keys) if item.issue_keys else "none"
-            ts_str = item.timestamp or "unknown"
-            blocks.append(
-                f"[{item.evidence_id}] source={item.source_type} | project={item.project_key} | "
-                f"issues={keys_str} | time={ts_str} | state={item.verification_state}\n"
-                f"{item.excerpt}"
+            keys_str = ",".join(item.issue_keys) if item.issue_keys else "none"
+            ts_str = item.timestamp or "unk"
+            compact_excerpt = "\n".join(
+                line.strip() for line in item.excerpt.splitlines() if line.strip()
             )
-        return "\n\n---\n\n".join(blocks)
+            blocks.append(
+                f"[{item.evidence_id}] {item.source_type}/{item.project_key} "
+                f"issues={keys_str} time={ts_str} ({item.verification_state})\n"
+                f"{compact_excerpt}"
+            )
+        return "\n---\n".join(blocks)
 
 
 def build_evidence_packet(
@@ -68,6 +71,7 @@ def build_evidence_packet(
     meta = record_meta or {}
     packet = EvidencePacket(workspace_id=workspace_id)
     seen_fingerprints: set[tuple[uuid.UUID, uuid.UUID, str]] = set()
+    seen_by_rev: dict[tuple[uuid.UUID, uuid.UUID], list[str]] = {}
     counter = 0
 
     for ev in retrieval.selected_evidence:
@@ -75,9 +79,14 @@ def build_evidence_packet(
             ev.record_id, ("PAY", ev.source_type.title(), None, None)
         )
         resolved_rev = rev_id or ev.record_id
-        fp = (ev.record_id, resolved_rev, " ".join(ev.raw_text.split()))
+        norm_text = " ".join(ev.raw_text.split())
+        fp = (ev.record_id, resolved_rev, norm_text)
         if fp in seen_fingerprints:
             continue
+        prev_texts = seen_by_rev.setdefault((ev.record_id, resolved_rev), [])
+        if any(norm_text in existing for existing in prev_texts):
+            continue
+        prev_texts.append(norm_text)
         seen_fingerprints.add(fp)
         counter += 1
         eid = f"E{counter}"

@@ -10,12 +10,17 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import HTTPException, status
+from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
+from app.storage.models import ServiceNonceRecord, TeamsActivityDedup
 
 _EXACT_JIRA_PILOT_RE = re.compile(
     r"^(?:what is the (?:recorded |current )?status of |who is assigned to )PAY-\d{1,3}\??$",
@@ -127,6 +132,7 @@ def verify_service_request(
     conversation_type: str,
     conversation_id: str,
     nonce_cache: ReplayNonceCache | None = None,
+    session_factory: sessionmaker | None = None,
 ) -> None:
     """Fail-closed verification of service-to-service HMAC signature and replay protection."""
     secret = (
@@ -186,12 +192,80 @@ def verify_service_request(
             detail="Invalid service signature",
         )
 
+    if session_factory is not None:
+        fresh = check_and_record_persistent_nonce(
+            session_factory,
+            nonce=nonce_hdr,
+            service_id=service_id,
+            ttl_seconds=settings.replay_retention_seconds,
+        )
+        if not fresh:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Replayed service request nonce",
+            )
+        return
+
     cache = nonce_cache or _DEFAULT_NONCE_CACHE
     if not cache.check_and_record(nonce_hdr):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Replayed service request nonce",
         )
+
+
+def check_and_record_persistent_nonce(
+    session_factory: sessionmaker,
+    *,
+    nonce: str,
+    service_id: str,
+    ttl_seconds: int = 3600,
+    now: datetime | None = None,
+) -> bool:
+    """Atomically record HMAC nonce in PostgreSQL; return False if replayed."""
+    ts = now or datetime.now(UTC)
+    expires_at = ts + timedelta(seconds=ttl_seconds)
+    with session_factory() as session:
+        with session.begin():
+            session.execute(
+                delete(ServiceNonceRecord).where(ServiceNonceRecord.expires_at < ts)
+            )
+            res = session.execute(
+                pg_insert(ServiceNonceRecord)
+                .values(nonce=nonce, service_id=service_id, expires_at=expires_at)
+                .on_conflict_do_nothing(index_elements=["nonce"])
+                .returning(ServiceNonceRecord.nonce)
+            ).scalar_one_or_none()
+            return res is not None
+
+
+def check_and_record_teams_activity(
+    session: Session,
+    *,
+    tenant_id: str,
+    conversation_id: str,
+    activity_id: str,
+    ttl_seconds: int = 3600,
+    now: datetime | None = None,
+) -> bool:
+    """Atomically record Teams activity ID in PostgreSQL; return False if duplicate."""
+    ts = now or datetime.now(UTC)
+    expires_at = ts + timedelta(seconds=ttl_seconds)
+    session.execute(delete(TeamsActivityDedup).where(TeamsActivityDedup.expires_at < ts))
+    res = session.execute(
+        pg_insert(TeamsActivityDedup)
+        .values(
+            tenant_id=tenant_id,
+            conversation_id=conversation_id,
+            activity_id=activity_id,
+            expires_at=expires_at,
+        )
+        .on_conflict_do_nothing(
+            index_elements=["tenant_id", "conversation_id", "activity_id"]
+        )
+        .returning(TeamsActivityDedup.activity_id)
+    ).scalar_one_or_none()
+    return res is not None
 
 
 def resolve_teams_pilot_identity(

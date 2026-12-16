@@ -176,7 +176,7 @@ def test_teams_service_auth_security_and_exact_lookup_bypass() -> None:
     assert client.post(path, content=exact_body, headers=chan_hdrs).status_code == 403
 
     # 8. Valid signed exact Jira lookup + replay protection
-    nonce = "nonce-unique-1"
+    nonce = f"nonce-unique-{uuid.uuid4().hex[:8]}"
     valid_hdrs = _signed_headers(
         secret=secret, method="POST", path=path, body_bytes=exact_body, nonce=nonce
     )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 import uuid
@@ -39,26 +40,27 @@ from app.generation.validator import (
 from app.retrieval.pipeline import RetrievalResult, run_authorized_retrieval
 from app.retrieval.reranker import RerankerProvider
 from app.retrieval.router import route_query
-from app.storage.models import Chunk, SourceRecord, Workspace
+from app.storage.models import Chunk, QueryJobRecord, SourceRecord, Workspace
 from app.storage.rls import set_rls_context
 
 
 @dataclass
 class StoredQueryJob:
-    """In-memory bounded query job with packet reference for poll-time revalidation."""
+    """Bounded query job with optional PostgreSQL persistence for restart recovery."""
 
     query_id: str
     principal_id: uuid.UUID
     workspace_id: str
     stage: str
     created_at: float
+    llm_dispatched: bool = False
     packet: EvidencePacket | None = None
     response: QueryResponseOut | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 class QueryJobManager:
-    """Bounded single-concurrent-job manager with expiration and poll rechecks."""
+    """Bounded single-concurrent-job manager with PostgreSQL persistence & poll rechecks."""
 
     def __init__(self, ttl_seconds: int = 1800) -> None:
         self._jobs: dict[str, StoredQueryJob] = {}
@@ -71,7 +73,15 @@ class QueryJobManager:
         for k in expired:
             del self._jobs[k]
 
-    def create_job(self, principal_id: uuid.UUID, workspace_id: str) -> StoredQueryJob:
+    def create_job(
+        self,
+        principal_id: uuid.UUID,
+        workspace_id: str,
+        *,
+        session_factory: sessionmaker[Session] | None = None,
+        scope_keys: tuple[str, ...] = ("default",),
+        question: str = "",
+    ) -> StoredQueryJob:
         with self._lock:
             self._prune_expired()
             active = [
@@ -88,12 +98,81 @@ class QueryJobManager:
                 created_at=time.time(),
             )
             self._jobs[qid] = job
-            return job
 
-    def get_job(self, query_id: str) -> StoredQueryJob | None:
+        if session_factory is not None:
+            q_hash = hashlib.sha256(question.encode("utf-8")).hexdigest()
+            with session_factory() as session:
+                with session.begin():
+                    set_rls_context(session, workspace_id, scope_keys)
+                    session.add(
+                        QueryJobRecord(
+                            query_id=qid,
+                            workspace_id=workspace_id,
+                            principal_id=principal_id,
+                            question_hash=q_hash,
+                            stage="routing",
+                            llm_dispatched=False,
+                        )
+                    )
+        return job
+
+    def persist_job_state(
+        self,
+        job: StoredQueryJob,
+        *,
+        session_factory: sessionmaker[Session] | None,
+        scope_keys: tuple[str, ...] = ("default",),
+    ) -> None:
+        if session_factory is None:
+            return
+        with session_factory() as session:
+            with session.begin():
+                set_rls_context(session, job.workspace_id, scope_keys)
+                row = session.get(QueryJobRecord, job.query_id)
+                if row is None:
+                    return
+                row.stage = job.stage
+                row.llm_dispatched = job.llm_dispatched
+                if job.response is not None:
+                    row.response_payload = job.response.model_dump(mode="json")
+
+    def get_job(
+        self,
+        query_id: str,
+        *,
+        session_factory: sessionmaker[Session] | None = None,
+        workspace_id: str | None = None,
+        scope_keys: tuple[str, ...] = ("default",),
+    ) -> StoredQueryJob | None:
         with self._lock:
             self._prune_expired()
-            return self._jobs.get(query_id)
+            existing = self._jobs.get(query_id)
+            if existing is not None:
+                return existing
+
+        if session_factory is None or not workspace_id:
+            return None
+
+        with session_factory() as session:
+            with session.begin():
+                set_rls_context(session, workspace_id, scope_keys)
+                row = session.get(QueryJobRecord, query_id)
+                if row is None:
+                    return None
+                resp_obj = (
+                    QueryResponseOut.model_validate(row.response_payload)
+                    if row.response_payload
+                    else None
+                )
+                return StoredQueryJob(
+                    query_id=row.query_id,
+                    principal_id=row.principal_id,
+                    workspace_id=row.workspace_id,
+                    stage=row.stage,
+                    created_at=row.created_at.timestamp(),
+                    llm_dispatched=row.llm_dispatched,
+                    response=resp_obj,
+                )
 
 
 def _render_exact_jira_response(
@@ -400,9 +479,12 @@ def execute_rag_query(
                 f"Return valid JSON using only evidence IDs present above."
             )
         try:
+            if job_ref is not None:
+                job_ref.llm_dispatched = True
             gen_out = llm_provider.generate_structured(
                 system_prompt=SYSTEM_PROMPT,
                 user_prompt=prompt_to_send,
+                timeout_seconds=settings.query_timeout_seconds,
             )
         except ProviderError as exc:
             timings = dict(retrieval.diagnostics.timings_ms)

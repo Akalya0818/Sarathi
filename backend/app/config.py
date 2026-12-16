@@ -61,6 +61,19 @@ class Settings(BaseSettings):
 
     allow_live_connectors: bool = False
     github_base_url: str = "https://api.github.com"
+    github_connector_mode: Literal["fixture", "live_synthetic"] = "fixture"
+    github_repository: str = ""
+    github_branch: str = "main"
+    github_path_prefix: str = "docs"
+    github_read_token: SecretStr | None = None
+    github_mapping_path: str = ""
+    teams_connector_mode: Literal["fixture", "live"] = "fixture"
+    teams_graph_base_url: str = "https://graph.microsoft.com/v1.0"
+    teams_graph_tenant_id: str = ""
+    teams_graph_client_id: str = ""
+    teams_graph_client_secret: SecretStr | None = None
+    teams_graph_allowed_team_ids: str = ""
+    teams_graph_allowed_channel_ids: str = ""
     jira_base_url: str = ""
     jira_connector_mode: Literal["fixture", "live_synthetic"] = "fixture"
     jira_cloud_id: str = ""
@@ -78,6 +91,28 @@ class Settings(BaseSettings):
     teams_pilot_shared_conversations: str = (
         "conv-pilot-team,conv-pilot-group,playground-channel,playground-group"
     )
+
+    auth_mode: Literal["demo", "enterprise"] = "demo"
+    entra_allowed_tenant_ids: str = ""
+    entra_api_audience: str = "api://sarathi-rag"
+    entra_required_scope: str = "Sarathi.Read"
+    entra_required_role: str = ""
+    entra_allowed_service_principals: str = ""
+    entra_jwks_ttl_seconds: int = Field(default=300, ge=30, le=3600)
+    entra_oidc_discovery_url: str = ""
+
+    sync_scheduler_enabled: bool = False
+    sync_github_enabled: bool = True
+    sync_github_interval_seconds: int = Field(default=900, ge=30)
+    sync_jira_enabled: bool = True
+    sync_jira_interval_seconds: int = Field(default=300, ge=30)
+    sync_teams_enabled: bool = False
+    sync_teams_interval_seconds: int = Field(default=900, ge=30)
+    worker_concurrency: int = Field(default=1, ge=1, le=2)
+    worker_lease_seconds: int = Field(default=120, ge=15, le=1800)
+    worker_max_attempts: int = Field(default=4, ge=1, le=10)
+    query_timeout_seconds: float = Field(default=30.0, ge=5.0, le=120.0)
+    replay_retention_seconds: int = Field(default=3600, ge=300)
 
     @field_validator("app_host")
     @classmethod
@@ -118,6 +153,14 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    def entra_allowed_tenant_list(self) -> list[str]:
+        """Parse comma-separated Entra tenant allowlist."""
+        return [t.strip() for t in self.entra_allowed_tenant_ids.split(",") if t.strip()]
+
+    def entra_allowed_service_principal_list(self) -> list[str]:
+        """Parse comma-separated Entra service-principal (appid/azp) allowlist."""
+        return [sp.strip() for sp in self.entra_allowed_service_principals.split(",") if sp.strip()]
 
 
 @lru_cache

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.chunking.service import get_authorized_parent_chunk
@@ -22,6 +22,8 @@ from app.storage.models import (
     Chunk,
     ChunkEmbeddingBgeSmall,
     DeliveryEvent,
+    Entity,
+    EntityLink,
     JiraIssueState,
     SourceRecord,
     SourceRevision,
@@ -402,6 +404,84 @@ def run_authorized_retrieval(
             )
         )
     timings["expansion_ms"] = round((time.perf_counter() - t_exp) * 1000, 2)
+
+    # 5. Bounded dependency-aware expansion via verified EntityLink records (max 2)
+    q_low = question.lower()
+    if any(
+        kw in q_low
+        for kw in ("block", "depend", "risk", "commit", "approval", "conflict", "gap")
+    ):
+        seed_keys = {k for ev in selected_evidence for k in ev.entity_keys}
+        if seed_keys:
+            seen_recs = {ev.record_id for ev in selected_evidence}
+            linked_rec_ids = (
+                session.execute(
+                    select(EntityLink.evidence_record_id)
+                    .join(
+                        Entity,
+                        or_(
+                            Entity.id == EntityLink.source_entity_id,
+                            Entity.id == EntityLink.target_entity_id,
+                        ),
+                    )
+                    .where(
+                        EntityLink.workspace_id == workspace_id,
+                        EntityLink.verification_state == "verified",
+                        EntityLink.access_scope_key.in_(scope_keys),
+                        Entity.canonical_key.in_(seed_keys),
+                        EntityLink.evidence_record_id.notin_(seen_recs),
+                    )
+                    .limit(4)
+                )
+                .scalars()
+                .all()
+            )
+            if linked_rec_ids:
+                stmt = (
+                    select(Chunk)
+                    .join(SourceRecord, SourceRecord.id == Chunk.record_id)
+                    .where(
+                        Chunk.workspace_id == workspace_id,
+                        Chunk.record_id.in_(linked_rec_ids),
+                        Chunk.is_parent.is_(False),
+                        Chunk.is_active.is_(True),
+                        Chunk.index_state == "ready",
+                        Chunk.access_scope_key.in_(scope_keys),
+                        SourceRecord.is_deleted.is_(False),
+                    )
+                    .limit(2)
+                )
+                if source_types:
+                    stmt = stmt.where(Chunk.source_type.in_(source_types))
+                for dep_chunk in session.execute(stmt).scalars().all():
+                    norm_key = " ".join(dep_chunk.raw_text.split())
+                    if norm_key in seen_texts or dep_chunk.record_id in seen_recs:
+                        continue
+                    seen_texts.add(norm_key)
+                    seen_recs.add(dep_chunk.record_id)
+                    selected_evidence.append(
+                        RerankedEvidence(
+                            chunk_id=dep_chunk.id,
+                            record_id=dep_chunk.record_id,
+                            parent_chunk_id=dep_chunk.parent_chunk_id,
+                            source_type=dep_chunk.source_type,
+                            chunk_type=dep_chunk.chunk_type,
+                            raw_text=dep_chunk.raw_text,
+                            embedding_text=dep_chunk.embedding_text,
+                            source_locator=dep_chunk.source_locator or {},
+                            entity_keys=tuple(dep_chunk.entity_keys or ()),
+                            dense_rank=None,
+                            dense_score=None,
+                            lexical_rank=None,
+                            lexical_score=None,
+                            rrf_rank=None,
+                            rrf_score=0.0,
+                            rerank_score=None,
+                            final_rank=len(selected_evidence) + 1,
+                            parent_text=None,
+                        )
+                    )
+
     timings["total_ms"] = round((time.perf_counter() - t_total) * 1000, 2)
 
     diagnostics = RetrievalDiagnostics(

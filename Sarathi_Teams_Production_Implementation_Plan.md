@@ -4,13 +4,20 @@
 **Target Branch:** `feature/sarathi-teams-production`  
 **Execution Rule:** Implement strictly one module at a time; pass all mandatory tests; obtain explicit `GREEN SIGNAL MODULE XX` before starting the next module.
 
-## Revised Execution Order & Dependency Graph (2026-12-10)
+## Revised Execution Order & Dependency Graph (2026-12-16)
 
 ```text
 Module 12 (APPROVED) -> Module 13 (APPROVED) -> Module 14 (APPROVED)
-  ├── [BLOCKED: Entra 403] Module 15 (Teams Registration & Packaging) -> Module 16 -> Module 17
-  └── [APPROVED INDEPENDENTLY] Module 18A (Live Jira Cloud Synthetic Pilot Integration)
-                                    └── Module 18B (Enterprise LLM & Remaining Live Connectors, after 17 + 18A) -> Module 19 -> Module 20
+  ├── [BLOCKED: Entra 403] Module 15 (Teams Registration) -> Module 16 (Live Teams Test)
+  └── [APPROVED INDEPENDENTLY]
+        Module 18A (Live Jira Cloud Synthetic Pilot)
+          -> Module 18B (Live GitHub Integration)
+          -> Module 18C (Microsoft Teams Graph Connector — fixtures/mocks)
+          -> Module 17 (Enterprise Identity & Authorization — offline JWT/ACL)
+          -> Module 19A (Automated Sync & Reliability)
+          -> Module 19B (RAG Performance & Retrieval Optimization)
+          -> Module 19C (Production Security & Evaluation)
+          -> Module 20 (Production Deployment Preparation)
 ```
 
 ---

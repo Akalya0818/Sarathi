@@ -112,3 +112,10 @@ See [docs/evaluation-report.md](docs/evaluation-report.md) for full four-mode co
 - **Security:** Forced PostgreSQL RLS, non-owner `sarathi_app` role, synthetic-only provenance guard (`0` outbound Gemini calls on confidential/unknown inputs), XSS-safe React rendering, and backend-only `GEMINI_API_KEY`.
 - **Limitations:** Synthetic fixtures only (`live_unverified` connectors); single-turn Q&A by default; Gemini free-tier 15 RPM rate limit; multi-hop unmentioned Jira dependencies (`EV-CS-02`) require explicit key or graph expansion.
 - **Troubleshooting:** If `/health/ready` returns degraded, ensure PostgreSQL is running on `127.0.0.1:5432`. If Gemini returns `quota_exhausted`, wait ~60s for the free-tier RPM window to reset.
+
+## Production Deployment & Handover (Module 20)
+- **Final Project Handover:** [docs/final-project-handover.md](./docs/final-project-handover.md)
+- **Deployment Guide & Templates:** [docs/production-deployment-guide.md](./docs/production-deployment-guide.md) & `deploy/env/*.env.example`
+- **Company Onboarding Checklist:** [docs/company-account-onboarding.md](./docs/company-account-onboarding.md)
+- **Operations Runbook & Backup/Restore:** [docs/operations-runbook.md](./docs/operations-runbook.md), [docs/backup-and-restore-guide.md](./docs/backup-and-restore-guide.md)
+- **Readiness Checklist:** [docs/production-readiness-checklist.md](./docs/production-readiness-checklist.md)

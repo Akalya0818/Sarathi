@@ -19,6 +19,7 @@ from app.auth.service import (
     resolve_principal_from_header,
 )
 from app.auth.teams_service import (
+    check_and_record_teams_activity,
     is_approved_synthetic_question,
     resolve_teams_pilot_identity,
     verify_service_request,
@@ -28,7 +29,9 @@ from app.config import Settings, get_settings
 from app.connectors.base import ConnectorError
 from app.connectors.ingestion import (
     build_builtin_fixture_scope,
+    build_live_github_synthetic_scope,
     build_live_jira_synthetic_scope,
+    build_live_teams_graph_scope,
     run_connector_ingestion,
 )
 from app.delivery.episodes import build_workspace_episodes, list_authorized_episodes
@@ -37,12 +40,15 @@ from app.generation.orchestrator import QueryJobManager, execute_rag_query
 from app.generation.providers import build_llm_provider
 from app.generation.schemas import QueryResponseOut
 from app.generation.validator import recheck_packet_freshness_and_auth
+from app.jobs.queue import ensure_sync_schedules
 from app.retrieval.reranker import MiniLmOnnxReranker
 from app.storage.models import (
     Chunk,
     DeliveryEpisode,
     IndexJob,
     Principal,
+    SecurityAuditEvent,
+    SharedConversationAudience,
     SourceRecord,
     SyncStatus,
     Workspace,
@@ -116,6 +122,9 @@ class SourceStatusOut(BaseModel):
     record_count: int
     last_success_at: datetime | None
     last_error: str | None
+    enabled: bool = True
+    interval_seconds: int = 900
+    next_run_at: datetime | None = None
 
 
 class IngestionRequest(BaseModel):
@@ -153,7 +162,10 @@ class JobOut(BaseModel):
     job_id: uuid.UUID
     workspace_id: str
     job_type: str
+    source_type: str | None = None
     status: str
+    attempt_count: int = 0
+    max_attempts: int = 4
     total_items: int
     processed_items: int
     error_message: str | None
@@ -250,6 +262,11 @@ def create_demo_session(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> DemoSessionResponse:
     """Authenticate a deterministic synthetic demo principal."""
+    if settings.auth_mode != "demo":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo authentication is disabled in enterprise mode",
+        )
     session_factory = _get_session_factory(request)
     with session_factory() as session:
         with session.begin():
@@ -309,12 +326,8 @@ def get_sources(
     with session_factory() as session:
         with session.begin():
             ctx = authorize_workspace_access(session, principal_id, username, workspace_id)
-            rows = (
-                session.execute(
-                    select(SyncStatus).where(SyncStatus.workspace_id == ctx.workspace_id)
-                )
-                .scalars()
-                .all()
+            rows = ensure_sync_schedules(
+                session, workspace_id=ctx.workspace_id, settings=settings
             )
             by_source = {r.source_type: r for r in rows}
 
@@ -329,6 +342,9 @@ def get_sources(
                 record_count=row.record_count if row else 0,
                 last_success_at=row.last_success_at if row else None,
                 last_error=row.last_error if row else None,
+                enabled=row.enabled if row else (src != "teams"),
+                interval_seconds=row.interval_seconds if row else 900,
+                next_run_at=row.next_run_at if row else None,
             )
         )
     return out
@@ -368,6 +384,18 @@ def start_ingestion(
                 and settings.jira_connector_mode == "live_synthetic"
             ):
                 connector, scope = build_live_jira_synthetic_scope(settings, ctx.workspace_id)
+            elif (
+                src == "github"
+                and ctx.workspace_id == "demo-payment"
+                and settings.github_connector_mode == "live_synthetic"
+            ):
+                connector, scope = build_live_github_synthetic_scope(settings, ctx.workspace_id)
+            elif (
+                src == "teams"
+                and ctx.workspace_id == "demo-payment"
+                and settings.teams_connector_mode == "live"
+            ):
+                connector, scope = build_live_teams_graph_scope(settings, ctx.workspace_id)
             else:
                 connector, scope = build_builtin_fixture_scope(ctx.workspace_id, src)
             outcome = run_connector_ingestion(
@@ -699,7 +727,13 @@ def run_query(
         return resp
 
     try:
-        job = job_mgr.create_job(principal_id, ctx.workspace_id)
+        job = job_mgr.create_job(
+            principal_id,
+            ctx.workspace_id,
+            session_factory=session_factory,
+            scope_keys=ctx.scope_keys,
+            question=body.question,
+        )
     except RuntimeError as exc:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -726,6 +760,7 @@ def run_query(
             job.packet = pkt
             job.response = resp
             job.stage = "completed"
+        job_mgr.persist_job_state(job, session_factory=session_factory, scope_keys=ctx.scope_keys)
 
     threading.Thread(target=_worker, daemon=True).start()
     return QueryPollOut(query_id=job.query_id, stage=job.stage, completed=False, result=None)
@@ -746,7 +781,12 @@ def poll_query(
             ctx = authorize_workspace_access(session, principal_id, username, workspace_id)
 
     job_mgr: QueryJobManager = request.app.state.query_jobs
-    job = job_mgr.get_job(query_id)
+    job = job_mgr.get_job(
+        query_id,
+        session_factory=session_factory,
+        workspace_id=ctx.workspace_id,
+        scope_keys=ctx.scope_keys,
+    )
     if job is None or job.principal_id != principal_id or job.workspace_id != ctx.workspace_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Query job not found")
 
@@ -814,6 +854,7 @@ async def _authorize_teams_service_call(
         user_id=user_id,
         conversation_type=conv_type,
         conversation_id=conv_id,
+        session_factory=_get_session_factory(request),
     )
 
     identity_ctx = resolve_teams_pilot_identity(
@@ -843,6 +884,29 @@ async def _authorize_teams_service_call(
                 principal.username,
                 identity_ctx.workspace_id,
             )
+            if conv_type.lower() in {"team", "channel", "groupchat"}:
+                audience = session.execute(
+                    select(SharedConversationAudience).where(
+                        SharedConversationAudience.tenant_id == tenant_id,
+                        SharedConversationAudience.conversation_id == conv_id,
+                        SharedConversationAudience.workspace_id == identity_ctx.workspace_id,
+                        SharedConversationAudience.revoked_at.is_(None),
+                    )
+                ).scalar_one_or_none()
+                if audience is None and settings.auth_mode == "enterprise":
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Shared conversation audience policy is not configured",
+                    )
+                if audience is not None:
+                    ws_ctx = authorize_workspace_access(
+                        session,
+                        principal.id,
+                        principal.username,
+                        identity_ctx.workspace_id,
+                        restricted_scopes=tuple(audience.allowed_scopes),
+                        restricted_sources=tuple(audience.allowed_sources),
+                    )
     return principal.id, principal.username, ws_ctx, identity_ctx
 
 
@@ -858,6 +922,21 @@ async def run_teams_query(
         settings,
         requested_workspace_id=body.workspace_id,
     )
+    activity_id = request.headers.get("X-Teams-Activity-Id", "").strip()
+    if activity_id:
+        with _get_session_factory(request)() as session:
+            with session.begin():
+                if not check_and_record_teams_activity(
+                    session,
+                    tenant_id=identity_ctx.tenant_id,
+                    conversation_id=identity_ctx.conversation_id,
+                    activity_id=activity_id,
+                    ttl_seconds=settings.replay_retention_seconds,
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Duplicate Teams activity",
+                    )
 
     if not is_approved_synthetic_question(body.question):
         return QueryResponseOut(
@@ -905,7 +984,13 @@ async def run_teams_query(
         return resp
 
     try:
-        job = job_mgr.create_job(principal_id, ctx.workspace_id)
+        job = job_mgr.create_job(
+            principal_id,
+            ctx.workspace_id,
+            session_factory=session_factory,
+            scope_keys=ctx.scope_keys,
+            question=body.question,
+        )
     except RuntimeError as exc:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -942,6 +1027,7 @@ async def run_teams_query(
             job.packet = pkt
             job.response = resp
             job.stage = "completed"
+        job_mgr.persist_job_state(job, session_factory=session_factory, scope_keys=ctx.scope_keys)
 
     threading.Thread(target=_worker, daemon=True).start()
     return QueryPollOut(query_id=job.query_id, stage=job.stage, completed=False, result=None)
@@ -959,7 +1045,12 @@ async def poll_teams_query(
     )
     session_factory = _get_session_factory(request)
     job_mgr: QueryJobManager = request.app.state.query_jobs
-    job = job_mgr.get_job(query_id)
+    job = job_mgr.get_job(
+        query_id,
+        session_factory=session_factory,
+        workspace_id=ctx.workspace_id,
+        scope_keys=ctx.scope_keys,
+    )
     owners = getattr(request.app.state, "teams_job_owners", {})
     owner_key = owners.get(query_id)
     expected_owner = (
@@ -1101,3 +1192,74 @@ def get_evidence(
                 source_locator=locator,
                 is_synthetic=ws.is_synthetic,
             )
+
+
+@router.get("/ops/summary")
+def get_ops_summary(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    workspace_id: str = Query(..., min_length=1, max_length=64),
+    principal_info: tuple[uuid.UUID, str] = Depends(resolve_principal_from_header),
+) -> dict:
+    """Return non-secret operational metrics (queue depth, failures, sync freshness, denials)."""
+    principal_id, username = principal_info
+    session_factory = _get_session_factory(request)
+    with session_factory() as session:
+        with session.begin():
+            ctx = authorize_workspace_access(session, principal_id, username, workspace_id)
+            queued = (
+                session.execute(
+                    select(func.count())
+                    .select_from(IndexJob)
+                    .where(
+                        IndexJob.workspace_id == ctx.workspace_id,
+                        IndexJob.status.in_(("queued", "retrying", "running")),
+                    )
+                ).scalar()
+                or 0
+            )
+            failed = (
+                session.execute(
+                    select(func.count())
+                    .select_from(IndexJob)
+                    .where(
+                        IndexJob.workspace_id == ctx.workspace_id,
+                        IndexJob.status == "failed",
+                    )
+                ).scalar()
+                or 0
+            )
+            denials = (
+                session.execute(
+                    select(func.count())
+                    .select_from(SecurityAuditEvent)
+                    .where(SecurityAuditEvent.outcome == "deny")
+                ).scalar()
+                or 0
+            )
+            syncs = (
+                session.execute(
+                    select(SyncStatus).where(SyncStatus.workspace_id == ctx.workspace_id)
+                )
+                .scalars()
+                .all()
+            )
+            worker = getattr(request.app.state, "sync_worker", None)
+            return {
+                "workspace_id": ctx.workspace_id,
+                "worker_running": bool(worker and worker.is_running),
+                "scheduler_enabled": settings.sync_scheduler_enabled,
+                "queue_depth": int(queued),
+                "failed_jobs": int(failed),
+                "auth_denials": int(denials),
+                "sync_freshness": {
+                    s.source_type: {
+                        "enabled": s.enabled,
+                        "last_success_at": (
+                            s.last_success_at.isoformat() if s.last_success_at else None
+                        ),
+                        "last_error": s.last_error,
+                    }
+                    for s in syncs
+                },
+            }

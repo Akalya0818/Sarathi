@@ -171,6 +171,16 @@ export function DataSourcesScreen({
                     </dd>
                   </div>
                   <div className="flex justify-between">
+                    <dt>Next scheduled sync</dt>
+                    <dd className="text-stone-800">
+                      {src.enabled === false
+                        ? "Disabled"
+                        : src.next_run_at
+                        ? formatTimestamp(src.next_run_at)
+                        : "Manual"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between">
                     <dt>Sync state</dt>
                     <dd className="font-medium text-stone-800">
                       {src.last_error

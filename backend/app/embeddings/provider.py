@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Protocol
 
@@ -56,6 +58,8 @@ class BgeSmallOnnxProvider:
         self.model_revision = model_revision
         self.dimension = dimension
         self.max_seq_length = max_seq_length
+        self._query_cache: OrderedDict[tuple[str, str, str], tuple[float, ...]] = OrderedDict()
+        self._cache_lock = threading.Lock()
 
         resolved_cache = cache_dir or Path(os.environ.get("HF_HOME", str(DEFAULT_HF_CACHE)))
         resolved_cache.mkdir(parents=True, exist_ok=True)
@@ -127,4 +131,21 @@ class BgeSmallOnnxProvider:
 
     def embed_query(self, query: str) -> list[float]:
         """Embed a search query using BGE-small's documented retrieval instruction."""
-        return self._encode_single(f"{BGE_QUERY_INSTRUCTION}{query.strip()}")
+        norm_q = query.strip()
+        cache_key = (self.model_id, self.model_revision, norm_q)
+        with self._cache_lock:
+            cached = self._query_cache.get(cache_key)
+            if cached is not None:
+                self._query_cache.move_to_end(cache_key)
+                return list(cached)
+        vec = self._encode_single(f"{BGE_QUERY_INSTRUCTION}{norm_q}")
+        with self._cache_lock:
+            self._query_cache[cache_key] = tuple(vec)
+            while len(self._query_cache) > 128:
+                self._query_cache.popitem(last=False)
+        return vec
+
+    def clear_cache(self) -> None:
+        """Clear bounded query-embedding cache."""
+        with self._cache_lock:
+            self._query_cache.clear()
