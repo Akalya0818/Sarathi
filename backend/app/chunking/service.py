@@ -178,6 +178,18 @@ def chunk_workspace_records(
                     .values(is_active=False)
                 )
 
+                # Reactivate chunks if this exact revision was previously tombstoned and restored
+                session.execute(
+                    update(Chunk)
+                    .where(
+                        Chunk.record_id == record.id,
+                        Chunk.revision_id == revision.id,
+                        Chunk.chunking_version == CHUNKING_VERSION,
+                        Chunk.is_active.is_(False),
+                    )
+                    .values(is_active=True)
+                )
+
                 existing_for_rev = (
                     session.execute(
                         select(Chunk.id).where(

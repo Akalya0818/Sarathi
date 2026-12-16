@@ -39,6 +39,9 @@ export interface SourceStatusOut {
   record_count: number;
   last_success_at: string | null;
   last_error: string | null;
+  enabled?: boolean;
+  interval_seconds?: number;
+  next_run_at?: string | null;
 }
 
 export interface JobOut {

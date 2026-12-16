@@ -1,0 +1,58 @@
+name: Sarathi CI
+
+on:
+  pull_request:
+    branches: [main, "feature/*"]
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.lock.txt
+      - name: Ruff lint
+        working-directory: backend
+        run: ruff check .
+      - name: Migration script sanity check
+        working-directory: backend
+        run: python -m py_compile migrations/versions/*.py
+      - name: Secret pattern scan
+        run: |
+          ! grep -rnE "(AIzaSy[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|ATATT3x[0-9A-Za-z_-]{20,})" backend teams-bot frontend docs deploy
+
+  teams-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install teams-bot dependencies
+        run: pip install -r teams-bot/requirements.lock.txt
+      - name: Ruff lint & pytest
+        working-directory: teams-bot
+        run: |
+          ruff check .
+          pytest -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install, lint, typecheck, test, build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npx vitest run tests
+          npm run build

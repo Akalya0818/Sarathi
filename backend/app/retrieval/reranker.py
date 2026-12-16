@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import gc
+import hashlib
 import os
+import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -71,6 +74,8 @@ class MiniLmOnnxReranker:
         self.model_revision = model_revision
         self.max_length = max_length
         self.query_budget = query_budget
+        self._pair_cache: OrderedDict[tuple[str, str, str, str], float] = OrderedDict()
+        self._cache_lock = threading.Lock()
 
         resolved_cache = cache_dir or Path(os.environ.get("HF_HOME", str(DEFAULT_HF_CACHE)))
         resolved_cache.mkdir(parents=True, exist_ok=True)
@@ -123,8 +128,26 @@ class MiniLmOnnxReranker:
         if self.session is None:
             raise RuntimeError("Reranker ONNX session has been unloaded")
 
-        self.validate_pair(query, chunk_text)
+        text_hash = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
+        cache_key = (self.model_id, self.model_revision, query, text_hash)
+        with self._cache_lock:
+            cached = self._pair_cache.get(cache_key)
+            if cached is not None:
+                self._pair_cache.move_to_end(cache_key)
+                return cached
+
+        q_enc = self.tokenizer.encode(query, add_special_tokens=False)
+        if len(q_enc.ids) > self.query_budget:
+            raise QueryBudgetExceededError(
+                f"Query uses {len(q_enc.ids)} tokens, exceeding reserved query budget "
+                f"({self.query_budget}); refusing silent truncation"
+            )
         encoded = self.tokenizer.encode(query, chunk_text, add_special_tokens=True)
+        if len(encoded.ids) > self.max_length:
+            raise ValueError(
+                f"Rerank pair ({len(encoded.ids)} tokens) exceeds max_length "
+                f"({self.max_length}); refusing silent truncation"
+            )
         feeds: dict[str, np.ndarray] = {
             "input_ids": np.array([encoded.ids], dtype=np.int64),
             "attention_mask": np.array([encoded.attention_mask], dtype=np.int64),
@@ -137,6 +160,10 @@ class MiniLmOnnxReranker:
         score = float(logits[0])
         if not np.isfinite(score):
             raise ValueError("Reranker produced non-finite logit")
+        with self._cache_lock:
+            self._pair_cache[cache_key] = score
+            while len(self._pair_cache) > 512:
+                self._pair_cache.popitem(last=False)
         return score
 
     def rerank(
@@ -156,6 +183,11 @@ class MiniLmOnnxReranker:
                 )
             scores.append(self.score_pair(query, text))
         return scores
+
+    def clear_cache(self) -> None:
+        """Clear bounded reranker pair-score cache."""
+        with self._cache_lock:
+            self._pair_cache.clear()
 
     def unload(self) -> None:
         """Release ONNX session memory explicitly on 8 GB RAM hardware."""

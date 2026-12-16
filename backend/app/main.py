@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, status
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import sessionmaker
@@ -11,6 +14,7 @@ from app.api.routes import router as api_v1_router
 from app.config import Settings, get_settings
 from app.db import build_engine, check_database_health
 from app.generation.orchestrator import QueryJobManager
+from app.jobs.worker import DurableWorkerService
 from app.llm_health import check_llm_health
 
 
@@ -20,15 +24,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = build_engine(cfg.database_url)
     session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
+    worker_service = DurableWorkerService(session_factory, cfg)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        worker_service.start()
+        try:
+            yield
+        finally:
+            worker_service.stop(timeout=5.0)
+
     app = FastAPI(
         title="Sarathi RAG Demo API",
         version="0.2.0",
         docs_url="/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.query_jobs = QueryJobManager()
+    app.state.sync_worker = worker_service
     app.state.embedding_provider = None
     app.state.reranker = None
     app.state.llm_provider = None
@@ -40,6 +56,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
     )
+
+    @app.middleware("http")
+    async def security_and_correlation_middleware(request: Request, call_next):
+        cl_hdr = request.headers.get("content-length")
+        if cl_hdr:
+            try:
+                if int(cl_hdr) > 1_048_576:
+                    return JSONResponse(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        content={"detail": "Request payload exceeds 1 MB limit"},
+                    )
+            except ValueError:
+                pass
+        corr_id = request.headers.get("X-Correlation-ID", "").strip() or str(uuid.uuid4())
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = corr_id[:64]
+        return response
 
     app.include_router(api_v1_router)
 
@@ -76,6 +109,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "status": llm_health.status,
                 "synthetic_only_guard": llm_health.synthetic_only_guard,
                 "detail": llm_health.detail,
+            },
+            "worker": {
+                "scheduler_enabled": cfg.sync_scheduler_enabled,
+                "running": worker_service.is_running,
             },
         }
         return JSONResponse(status_code=http_code, content=payload)

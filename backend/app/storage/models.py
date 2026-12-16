@@ -48,6 +48,7 @@ class Principal(Base):
     username: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -127,6 +128,9 @@ class SyncStatus(Base):
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     record_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    interval_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=900)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
@@ -303,10 +307,14 @@ class Chunk(Base):
 
 
 class IndexJob(Base):
-    """Persisted background job state for bounded local worker execution."""
+    """Persisted durable background job state for bounded local worker execution."""
 
     __tablename__ = "index_jobs"
-    __table_args__ = (Index("ix_index_jobs_ws_status", "workspace_id", "status"),)
+    __table_args__ = (
+        Index("ix_index_jobs_ws_status", "workspace_id", "status"),
+        Index("ix_index_jobs_claim", "status", "next_run_at", "lease_expires_at"),
+        Index("ix_index_jobs_idempotency", "workspace_id", "idempotency_key"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -315,7 +323,18 @@ class IndexJob(Base):
         String(64), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
     )
     job_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=4)
+    lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     total_items: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     processed_items: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -500,6 +519,150 @@ class EpisodeEvidence(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False)
     excerpt: Mapped[str] = mapped_column(Text, nullable=False)
     event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class EntraIdentityMapping(Base):
+    """Server-controlled mapping from (tenant_id, oid) to a local Principal."""
+
+    __tablename__ = "entra_identity_mappings"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "oid", name="uq_entra_tid_oid"),
+        Index("ix_entra_identity_principal", "principal_id", "is_disabled"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    oid: Mapped[str] = mapped_column(String(64), nullable=False)
+    principal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("principals.id", ondelete="CASCADE"), nullable=False
+    )
+    role_name: Mapped[str] = mapped_column(String(32), nullable=False, default="reader")
+    is_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class SharedConversationAudience(Base):
+    """Least-privilege audience policy for shared Teams channels and group chats."""
+
+    __tablename__ = "shared_conversation_audiences"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "conversation_id", "workspace_id", name="uq_shared_conv_audience"
+        ),
+        Index("ix_shared_conv_lookup", "tenant_id", "conversation_id", "revoked_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    conversation_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    conversation_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    workspace_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    allowed_scopes: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), nullable=False, default=list
+    )
+    allowed_sources: Mapped[list[str]] = mapped_column(
+        ARRAY(String(32)), nullable=False, default=list
+    )
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SecurityAuditEvent(Base):
+    """Structured security audit log (never stores raw tokens or confidential text)."""
+
+    __tablename__ = "security_audit_events"
+    __table_args__ = (
+        Index("ix_security_audit_created", "created_at", "event_type"),
+        Index("ix_security_audit_principal", "principal_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    principal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("principals.id", ondelete="SET NULL"), nullable=True
+    )
+    tenant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    workspace_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reason: Mapped[str] = mapped_column(String(256), nullable=False)
+    details: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class QueryJobRecord(Base):
+    """Durable PostgreSQL-backed asynchronous query execution state."""
+
+    __tablename__ = "query_jobs"
+    __table_args__ = (
+        Index("ix_query_jobs_ws_principal", "workspace_id", "principal_id", "created_at"),
+        Index("ix_query_jobs_stage", "stage", "created_at"),
+    )
+
+    query_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    principal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("principals.id", ondelete="CASCADE"), nullable=False
+    )
+    question_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    stage: Mapped[str] = mapped_column(String(32), nullable=False, default="routing")
+    llm_dispatched: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    response_payload: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    packet_payload: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ServiceNonceRecord(Base):
+    """Persistent HMAC replay-protection nonce store."""
+
+    __tablename__ = "service_nonces"
+    __table_args__ = (Index("ix_service_nonces_expires", "expires_at"),)
+
+    nonce: Mapped[str] = mapped_column(String(128), primary_key=True)
+    service_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class TeamsActivityDedup(Base):
+    """Persistent restart-safe Teams activity deduplication per tenant & conversation."""
+
+    __tablename__ = "teams_activity_dedup"
+    __table_args__ = (Index("ix_teams_activity_expires", "expires_at"),)
+
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    conversation_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    activity_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

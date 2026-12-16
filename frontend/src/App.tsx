@@ -18,6 +18,13 @@ import {
 } from "./api/client";
 import { AppShell, type NavTab } from "./components/AppShell";
 import { EvidenceDrawer } from "./components/EvidenceDrawer";
+import {
+  buildEntraAuthorizeUrl,
+  clearEntraPkceStorage,
+  exchangeEntraAuthCode,
+  getFrontendAuthConfig,
+  isEntraTokenExpired,
+} from "./auth/entraPkce";
 import { AskSarathiScreen } from "./screens/AskSarathiScreen";
 import { ChunkExplorerScreen } from "./screens/ChunkExplorerScreen";
 import { DataSourcesScreen } from "./screens/DataSourcesScreen";
@@ -43,6 +50,7 @@ export default function App() {
   const [backendError, setBackendError] = useState<string | null>(null);
 
   const [token, setToken] = useState<string | null>(null);
+  const [tokenExpiresAtMs, setTokenExpiresAtMs] = useState<number | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceOut[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
@@ -102,7 +110,13 @@ export default function App() {
     setEvidenceRecordId(null);
   }, []);
 
+  const authConfig = getFrontendAuthConfig();
+
   const handleLogin = async (principalName: string) => {
+    if (authConfig.mode === "enterprise") {
+      setAuthError("Demo authentication is disabled in enterprise mode.");
+      return;
+    }
     setAuthLoading(true);
     setAuthError(null);
     clearCachedWorkspaceData();
@@ -122,13 +136,73 @@ export default function App() {
     }
   };
 
+  const handleEntraSignIn = async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const state = crypto.randomUUID();
+      const { url, codeVerifier } = await buildEntraAuthorizeUrl(authConfig, state);
+      sessionStorage.setItem("sarathi_pkce_verifier", codeVerifier);
+      sessionStorage.setItem("sarathi_pkce_state", state);
+      window.location.assign(url);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : "Enterprise sign-in unavailable"
+      );
+      setAuthLoading(false);
+    }
+  };
+
   const handleLogout = useCallback(() => {
     clearCachedWorkspaceData();
+    clearEntraPkceStorage();
     setToken(null);
+    setTokenExpiresAtMs(null);
     setUsername(null);
     setWorkspaces([]);
     setActiveWorkspaceId("");
   }, [clearCachedWorkspaceData]);
+
+  useEffect(() => {
+    if (authConfig.mode !== "enterprise" || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const state = params.get("state");
+    if (!code || !state) return;
+    const expectedState = sessionStorage.getItem("sarathi_pkce_state") ?? "";
+    const codeVerifier = sessionStorage.getItem("sarathi_pkce_verifier") ?? "";
+    clearEntraPkceStorage();
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setAuthLoading(true);
+    setAuthError(null);
+    void exchangeEntraAuthCode(authConfig, {
+      code,
+      state,
+      expectedState,
+      codeVerifier,
+    })
+      .then((session) => {
+        setToken(session.accessToken);
+        setTokenExpiresAtMs(session.expiresAtMs);
+        setUsername("entra-user");
+      })
+      .catch((err) => {
+        setAuthError(
+          err instanceof Error ? err.message : "Enterprise sign-in failed"
+        );
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
+  }, [authConfig]);
+
+  useEffect(() => {
+    if (!token || tokenExpiresAtMs === null) return;
+    if (isEntraTokenExpired(tokenExpiresAtMs)) {
+      handleLogout();
+      setAuthError("Enterprise session expired. Please sign in again.");
+    }
+  }, [token, tokenExpiresAtMs, handleLogout]);
 
   const handleSelectWorkspace = useCallback(
     (wsId: string) => {
@@ -206,24 +280,23 @@ export default function App() {
             </div>
           )}
 
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Select Role
-            </p>
-            {WORKSPACE_ROLES.map((p) => (
+          {authConfig.mode === "enterprise" ? (
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Enterprise Sign-In
+              </p>
               <button
-                key={p.username}
                 type="button"
                 disabled={authLoading}
-                onClick={() => void handleLogin(p.username)}
+                onClick={() => void handleEntraSignIn()}
                 className="flex w-full items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 text-left hover:border-emerald-800/40 hover:bg-emerald-950/[0.03] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
               >
                 <div>
                   <div className="text-sm font-semibold text-stone-900">
-                    {p.label}
+                    Sign in with Microsoft Entra
                   </div>
                   <div className="mt-0.5 text-xs text-stone-500">
-                    {p.description}
+                    Authorization Code + PKCE (organizational account)
                   </div>
                 </div>
                 {authLoading ? (
@@ -232,8 +305,37 @@ export default function App() {
                   <ShieldCheck className="h-4 w-4 text-emerald-800" />
                 )}
               </button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Select Role
+              </p>
+              {WORKSPACE_ROLES.map((p) => (
+                <button
+                  key={p.username}
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void handleLogin(p.username)}
+                  className="flex w-full items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 text-left hover:border-emerald-800/40 hover:bg-emerald-950/[0.03] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-stone-900">
+                      {p.label}
+                    </div>
+                    <div className="mt-0.5 text-xs text-stone-500">
+                      {p.description}
+                    </div>
+                  </div>
+                  {authLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
+                  ) : (
+                    <ShieldCheck className="h-4 w-4 text-emerald-800" />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );

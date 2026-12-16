@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.config import get_settings
 from app.connectors.base import ConnectorError
-from app.connectors.ingestion import build_live_jira_synthetic_scope
+from app.connectors.ingestion import build_live_jira_synthetic_scope, run_connector_ingestion
 from app.connectors.jira import JiraLiveConnector
 from app.connectors.jira_mapping import (
     compute_synthetic_jira_content_hash,
@@ -412,3 +412,79 @@ def test_live_jira_sync_alias_lookup_quarantine_and_live_read_only_check() -> No
                     )
             finally:
                 rev.raw_payload = orig_payload
+
+
+@pytest.mark.integration
+def test_incremental_watermark_incomplete_scan_safety_and_rls_isolation() -> None:
+    """Verify incremental JQL watermark, failed-scan preservation, and RLS isolation."""
+    t_inc, _ = _make_mock_jira_transport()
+    with httpx.Client(transport=t_inc) as client:
+        conn = JiraLiveConnector(
+            base_url="https://api.atlassian.com/ex/jira/test-cloud",
+            approved_project_key="PAY",
+            mode="live_synthetic",
+            client=client,
+        )
+        inc_res = conn.fetch(
+            {
+                "workspace_id": "demo-payment",
+                "access_scope_key": "payment-reader",
+                "since_updated": "2026-12-10 08:00",
+            }
+        )
+    assert inc_res.authoritative_snapshot is False
+    assert 'updated >= "2026-12-10 08:00"' in inc_res.sync_metadata["jql"]
+    assert inc_res.next_cursor == "2026-12-10T08:05:00.000+0000"
+
+    settings = get_settings()
+    app = create_app(settings)
+    SessionLocal = sessionmaker(bind=app.state.engine, autoflush=False, expire_on_commit=False)
+
+    # Failed scan must NOT delete existing active Jira records
+    t_fail, _ = _make_mock_jira_transport(fail_with_status=503)
+    with httpx.Client(transport=t_fail) as client:
+        fail_conn = JiraLiveConnector(
+            base_url="https://api.atlassian.com/ex/jira/test-cloud",
+            approved_project_key="PAY",
+            mode="live_synthetic",
+            client=client,
+        )
+        with pytest.raises(ConnectorError):
+            run_connector_ingestion(
+                SessionLocal,
+                workspace_id="demo-payment",
+                scope_keys=("payment-reader",),
+                connector=fail_conn,
+                scope={"workspace_id": "demo-payment", "access_scope_key": "payment-reader"},
+            )
+
+    with SessionLocal() as s:
+        with s.begin():
+            set_rls_context(s, "demo-payment", ("payment-reader",))
+            active_jira = (
+                s.execute(
+                    select(SourceRecord).where(
+                        SourceRecord.workspace_id == "demo-payment",
+                        SourceRecord.source_type == "jira",
+                        SourceRecord.is_deleted.is_(False),
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert len(active_jira) == 9
+
+        # RLS isolation: demo-restricted cannot see demo-payment Jira records
+        with s.begin():
+            set_rls_context(s, "demo-restricted", ("restricted-reader",))
+            leaked = (
+                s.execute(
+                    select(SourceRecord).where(
+                        SourceRecord.workspace_id == "demo-payment",
+                        SourceRecord.source_type == "jira",
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert leaked == []

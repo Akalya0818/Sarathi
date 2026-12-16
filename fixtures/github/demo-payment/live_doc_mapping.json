@@ -1,0 +1,58 @@
+{
+  "workspace_id": "demo-payment",
+  "repository": "Nithesraa/sarathi-payment-demo",
+  "branch": "main",
+  "path_prefix": "docs",
+  "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+  "mappings": {
+    "docs/analytics-export.md": {
+      "file_path": "docs/analytics-export.md",
+      "approved_sha256": "8dd74e2adf505822fd437096cb31855b08804636aefbcf4d9b65111c231143ec",
+      "blob_sha": "7409cde3756da9e7303ffcd8f631e699657d848a",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/analytics-export.md"
+    },
+    "docs/auth-architecture.md": {
+      "file_path": "docs/auth-architecture.md",
+      "approved_sha256": "5bf5ee9b8d7b652f0f3d3ae1d4e11ecf1e4d9e763a31e3384242afc586b762c3",
+      "blob_sha": "1a9b2406e9b9abe682dd0cbfcb7f8dff0b552dc4",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/auth-architecture.md"
+    },
+    "docs/checkout-v1-legacy.md": {
+      "file_path": "docs/checkout-v1-legacy.md",
+      "approved_sha256": "74d0dbdff40c7f84d0e7f259570d164db9d5d4a057a47ff0368572e4573fba4c",
+      "blob_sha": "321be08fb21847ee28667f38aaf5a2a47a8102e4",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/checkout-v1-legacy.md"
+    },
+    "docs/payment-release.md": {
+      "file_path": "docs/payment-release.md",
+      "approved_sha256": "c6a4c34420114c991b2336174f1457a1fc43f1b16c70f32e69b0455dd3dcbbe3",
+      "blob_sha": "407d87da09df2ae676abe32791f1705284ea8a2c",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/payment-release.md"
+    },
+    "docs/qa-acceptance-criteria.md": {
+      "file_path": "docs/qa-acceptance-criteria.md",
+      "approved_sha256": "9c8fb8eb2b69da3cd2e4983c3706119a11c78c432ebb528a497306e42ad1405c",
+      "blob_sha": "48380e7f56a9a7d373624477a9fd9174fe42bc80",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/qa-acceptance-criteria.md"
+    },
+    "docs/rag-architecture-guide.md": {
+      "file_path": "docs/rag-architecture-guide.md",
+      "approved_sha256": "5d40fff9bf97030313148c81b61d85e24d50dc6d99dc14ff82912fb13db26b64",
+      "blob_sha": "e43e4c19b726680e66a35fda6460d2a1a3a7ca13",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/rag-architecture-guide.md"
+    },
+    "docs/release-checklist.md": {
+      "file_path": "docs/release-checklist.md",
+      "approved_sha256": "fc9cdcd39aad9fcc0d5ccca4fd5218a2fe0c469a44368623317bab1c1d1e554c",
+      "blob_sha": "592dae862049c3857eda79c03b79083b9856fb7b",
+      "commit_sha": "24ef78414639dbb5ea01b49546f7ca1647a48dc4",
+      "origin_url": "https://github.com/Nithesraa/sarathi-payment-demo/blob/24ef78414639dbb5ea01b49546f7ca1647a48dc4/docs/release-checklist.md"
+    }
+  }
+}

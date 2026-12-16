@@ -37,7 +37,14 @@
 | 13 | Microsoft Teams bot foundation | `APPROVED` | [module-13.md](./docs/test-reports/module-13.md) | `GREEN SIGNAL MODULE 13` (2026-12-10) |
 | 14 | Sarathi RAG backend integration | `APPROVED` | [module-14.md](./docs/test-reports/module-14.md) | `GREEN SIGNAL MODULE 14` (2026-12-10) |
 | 15 | Teams app registration and packaging | `BLOCKED — ADMIN APPROVAL REQUIRED` | [module-15.md](./docs/test-reports/module-15.md) | Pending |
-| 18A | Live Jira Cloud synthetic pilot integration | `IN PROGRESS (AT CREDENTIAL GATE)` | [module-18a.md](./docs/test-reports/module-18a.md) | Pending |
+| 18A | Live Jira Cloud synthetic pilot integration | `APPROVED` | [module-18a.md](./docs/test-reports/module-18a.md) | `GREEN SIGNAL MODULE 18A` (2026-12-16) |
+| 18B | Live GitHub synthetic pilot integration | `APPROVED` | [module-18b.md](./docs/test-reports/module-18b.md) | `GREEN SIGNAL MODULE 18B` (2026-12-16) |
+| 18C | Microsoft Teams Graph data connector | `APPROVED (LOCAL) — LIVE VERIFICATION PENDING` | [module-18c.md](./docs/test-reports/module-18c.md) | `GREEN SIGNAL MODULE 18C (LOCAL)` (2026-12-16) |
+| 17 | Enterprise identity and authorization | `APPROVED (LOCAL) — LIVE ENTRA VERIFICATION PENDING` | [module-17.md](./docs/test-reports/module-17.md) | `GREEN SIGNAL MODULE 17 (LOCAL)` (2026-12-16) |
+| 19A | Automated synchronization and reliability | `APPROVED (LOCAL)` | [module-19a.md](./docs/test-reports/module-19a.md) | `GREEN SIGNAL MODULE 19A (LOCAL)` (2026-12-16) |
+| 19B | RAG performance and retrieval optimization | `APPROVED (LOCAL)` | [module-19b.md](./docs/test-reports/module-19b.md) | `GREEN SIGNAL MODULE 19B (CONDITIONAL)` (2026-12-16) |
+| 19C | Production security and comprehensive evaluation | `APPROVED (LOCAL)` | [module-19c.md](./docs/test-reports/module-19c.md) | `GREEN SIGNAL MODULE 19C (LOCAL)` (2026-12-16) |
+| 20 | Production deployment preparation and company handover | `INDEPENDENT DEVELOPMENT COMPLETE — COMPANY INTEGRATION AND PRODUCTION ACCEPTANCE PENDING` | [module-20.md](./docs/test-reports/module-20.md) | `GREEN SIGNAL MODULE 20 (LOCAL)` (2026-12-16) |
 
 ## Manager & Pilot Environment Notes (2026-12-10)
 

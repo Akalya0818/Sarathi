@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sarathi
+      POSTGRES_USER: postgres_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set-in-staging-env}
+    volumes:
+      - sarathi_pgdata:/var/lib/postgresql/data
+    networks:
+      - sarathi_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres_admin -d sarathi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+
+  backend:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file:
+      - ./env/company-staging.env
+    volumes:
+      - sarathi_hf_cache:/var/cache/sarathi/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sarathi_internal
+    stop_grace_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
+
+  teams-bot:
+    build:
+      context: ../teams-bot
+    restart: unless-stopped
+    env_file:
+      - ./env/company-staging.env
+    ports:
+      - "127.0.0.1:3978:3978"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - sarathi_internal
+    stop_grace_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  frontend:
+    build:
+      context: ../frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - sarathi_internal
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  sarathi_pgdata:
+  sarathi_hf_cache:
+
+networks:
+  sarathi_internal:
+    internal: false
