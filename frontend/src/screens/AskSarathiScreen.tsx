@@ -9,6 +9,7 @@ import {
   SearchCode,
   Send,
   ShieldAlert,
+  Sparkles,
   Square,
 } from "lucide-react";
 import {
@@ -29,50 +30,55 @@ const SUGGESTED_QUESTIONS: Array<{
   sources: SourceType[];
 }> = [
   {
-    label: "Cross-source: PAY-104 Friday release risk",
+    label: "Launch Risk Audit · PAY-104",
     question:
-      "Why is PAY-104's Friday release at risk even though Jira says In Progress?",
+      "Assess Friday's launch readiness for PAY-104 across repository policies, team chats, and Jira.",
     sources: [],
   },
   {
-    label: "GitHub only: QA acceptance conditions",
-    question: "What are the QA acceptance conditions in the release policy?",
+    label: "QA Gate Rules · GitHub",
+    question:
+      "Which quality assurance sign-off rules are mandatory under our release policy?",
     sources: ["github"],
   },
   {
-    label: "Teams only: Aarav commitment & Priya blocker",
-    question: "What did Aarav commit to in Teams and what blocker did Priya report?",
+    label: "Standup Signals · Teams",
+    question:
+      "Summarize Aarav's engineering commitments and Priya's reported blockers from team chat.",
     sources: ["teams"],
   },
   {
-    label: "Jira only: PAY-104 assignee & status changes",
-    question: "What changed in PAY-104 assignee and status?",
+    label: "Ticket Transitions · Jira",
+    question:
+      "Detail the recent assignee and workflow state transitions recorded on PAY-104.",
     sources: ["jira"],
   },
   {
-    label: "Exact Jira lookup (bypasses LLM): PAY-104",
+    label: "Direct Ticket Lookup · PAY-104",
     question: "What is the current status of PAY-104?",
     sources: ["jira"],
   },
   {
-    label: "Abstention check: Production approval",
-    question: "Who approved the production release for PAY-104?",
+    label: "Sign-Off Verification · Abstention",
+    question:
+      "Which stakeholder formally signed off on shipping PAY-104 to production?",
     sources: [],
   },
   {
-    label: "RAG architecture: How Sarathi works",
-    question: "What is RAG and how does Sarathi's RAG pipeline work?",
+    label: "Pipeline Architecture · Docs",
+    question:
+      "Explain how this system combines vector search, lexical matching, and reranking.",
     sources: ["github"],
   },
 ];
 
 const PIPELINE_STAGES: Array<{ id: string; label: string }> = [
-  { id: "routing", label: "Routing" },
-  { id: "retrieving", label: "Retrieving" },
-  { id: "reranking", label: "Reranking" },
-  { id: "generating", label: "Generating" },
-  { id: "validating", label: "Validating" },
-  { id: "completed", label: "Completed" },
+  { id: "routing", label: "Route" },
+  { id: "retrieving", label: "Retrieve" },
+  { id: "reranking", label: "Rerank" },
+  { id: "generating", label: "Synthesize" },
+  { id: "validating", label: "Verify" },
+  { id: "completed", label: "Done" },
 ];
 
 function stageIndex(stage: string): number {
@@ -102,7 +108,7 @@ export function AskSarathiScreen({
   onAuthExpired,
 }: AskSarathiScreenProps) {
   const [question, setQuestion] = useState(
-    "Why is PAY-104's Friday release at risk even though Jira says In Progress?"
+    "Assess Friday's launch readiness for PAY-104 across repository policies, team chats, and Jira."
   );
   const [selectedSources, setSelectedSources] = useState<SourceType[]>([]);
   const [activeStage, setActiveStage] = useState<string>(
@@ -220,7 +226,7 @@ export function AskSarathiScreen({
     const lines = [
       ...lastResult.claims.map((c) => `[${c.kind}] ${c.text} (${c.evidence_ids.join(", ")})`),
       ...(lastResult.limitations.length > 0
-        ? ["Limitations:", ...lastResult.limitations.map((l) => `- ${l}`)]
+        ? ["Coverage Gaps:", ...lastResult.limitations.map((l) => `- ${l}`)]
         : []),
     ];
     await navigator.clipboard.writeText(lines.join("\n"));
@@ -239,59 +245,119 @@ export function AskSarathiScreen({
   const currentStageIdx = stageIndex(activeStage || (lastResult ? "completed" : ""));
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-          Ask Sarathi
-        </h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Understand delivery risks across your connected sources.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+            Signal Copilot
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Cross-examine release commitments, QA gates, and hidden blockers across connected feeds.
+          </p>
+        </div>
 
-      {/* Source count pills */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-stone-200 bg-white px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-stone-900">
-            <span className="h-2 w-2 rounded-full bg-emerald-700" />
-            GitHub
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-sky-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+            <span className="font-semibold">GitHub</span>
+            <span className="font-mono text-sky-300">
+              {overview ? `${overview.source_counts.github} specs` : "Syncing..."}
+            </span>
           </div>
-          <p className="mt-1 text-xs text-stone-600">
-            {overview ? `${overview.source_counts.github} documents` : "Loading..."}
-          </p>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-white px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-stone-900">
-            <span className="h-2 w-2 rounded-full bg-emerald-700" />
-            Teams
+          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-indigo-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
+            <span className="font-semibold">Teams</span>
+            <span className="font-mono text-indigo-300">
+              {overview
+                ? `${overview.source_counts.teams_conversations} threads · ${overview.source_counts.teams_messages} segments`
+                : "Syncing..."}
+            </span>
           </div>
-          <p className="mt-1 text-xs text-stone-600">
-            {overview
-              ? `${overview.source_counts.teams_conversations} conversations · ${overview.source_counts.teams_messages} chunks`
-              : "Loading..."}
-          </p>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-white px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-stone-900">
-            <span className="h-2 w-2 rounded-full bg-emerald-700" />
-            Jira
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-amber-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            <span className="font-semibold">Jira</span>
+            <span className="font-mono text-amber-300">
+              {overview ? `${overview.source_counts.jira} tickets` : "Syncing..."}
+            </span>
           </div>
-          <p className="mt-1 text-xs text-stone-600">
-            {overview ? `${overview.source_counts.jira} issues` : "Loading..."}
-          </p>
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        {/* Left 2 cols: Question + Answer */}
-        <div className="space-y-4 lg:col-span-2">
-          {/* Suggested questions */}
-          <div className="rounded-lg border border-stone-200 bg-white p-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Suggested Questions
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTED_QUESTIONS.map((sq) => (
+      {/* Horizontal Execution Trace Stepper */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/75 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-cyan-400" />
+            <h2 className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
+              Execution Trace
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+            <div>
+              Latency:{" "}
+              <span className="font-mono font-semibold text-cyan-300">
+                {lastResult?.timings_ms?.total_ms !== undefined
+                  ? `${(lastResult.timings_ms.total_ms / 1000).toFixed(2)} s`
+                  : "—"}
+              </span>
+            </div>
+            {lastResult?.timings_ms?.generation_ms !== undefined && (
+              <div>
+                Model time:{" "}
+                <span className="font-mono text-indigo-300">
+                  {(lastResult.timings_ms.generation_ms / 1000).toFixed(2)} s
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <ol
+          aria-label="Backend query pipeline stages"
+          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+        >
+          {PIPELINE_STAGES.map((st, idx) => {
+            const hasStarted = Boolean(activeStage);
+            const isDone =
+              hasStarted &&
+              (!running || idx < currentStageIdx || activeStage === "completed");
+            const isActive = running && idx === currentStageIdx;
+
+            return (
+              <li
+                key={st.id}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                  isActive
+                    ? "border-cyan-500/50 bg-cyan-500/15 text-white shadow-[0_0_15px_rgba(6,182,212,0.15)]"
+                    : isDone
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                    : "border-slate-800 bg-slate-950/50 text-slate-500"
+                }`}
+              >
+                {isActive ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-cyan-400" />
+                ) : isDone ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                ) : (
+                  <Circle className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                )}
+                <span className="font-medium">{st.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-12">
+        <aside className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 lg:col-span-4 lg:h-fit">
+          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            Prompt Templates
+          </p>
+          <div className="space-y-2">
+            {SUGGESTED_QUESTIONS.map((sq) => {
+              const selected = question === sq.question;
+              return (
                 <button
                   key={sq.label}
                   type="button"
@@ -299,22 +365,30 @@ export function AskSarathiScreen({
                     setQuestion(sq.question);
                     setSelectedSources(sq.sources);
                   }}
-                  className="rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  className={`w-full rounded-xl border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-cyan-500 ${
+                    selected
+                      ? "border-cyan-500/40 bg-cyan-500/10 text-white"
+                      : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700 hover:bg-slate-900 hover:text-white"
+                  }`}
                 >
-                  {sq.label}
+                  <div className="text-xs font-semibold">{sq.label}</div>
+                  <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">
+                    {sq.question}
+                  </p>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </aside>
 
-          {/* Question form */}
+        <div className="space-y-4 lg:col-span-8">
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="rounded-lg border border-stone-200 bg-white p-4 space-y-3"
+            className="space-y-3.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-lg"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-stone-600">
-                Source filter (optional):
+              <span className="text-xs font-medium text-slate-400">
+                Restrict feeds (optional):
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {(["github", "teams", "jira"] as SourceType[]).map((src) => {
@@ -325,10 +399,10 @@ export function AskSarathiScreen({
                       type="button"
                       onClick={() => toggleSource(src)}
                       aria-pressed={active}
-                      className={`rounded-md border px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                      className={`rounded-lg border px-3 py-1 text-xs font-semibold capitalize transition ${
                         active
-                          ? "border-emerald-800 bg-emerald-900 text-white"
-                          : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                          ? "border-cyan-400/50 bg-cyan-500/20 text-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.15)]"
+                          : "border-slate-700 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200"
                       }`}
                     >
                       {src}
@@ -338,37 +412,37 @@ export function AskSarathiScreen({
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <label htmlFor="ask-question-input" className="sr-only">
-                Ask Sarathi a question
+                Query release intelligence
               </label>
               <input
                 id="ask-question-input"
                 type="text"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask about a commitment, blocker or delivery risk..."
+                placeholder="Query a release milestone, owner commitment, or QA dependency..."
                 maxLength={500}
-                className="min-w-0 flex-1 rounded-md border border-stone-300 bg-[#faf9f5] px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+                className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950/90 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
               />
               {running ? (
                 <button
                   type="button"
                   onClick={handleCancel}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
                 >
                   <Square className="h-3.5 w-3.5" />
-                  Cancel
+                  Abort
                 </button>
               ) : (
                 <button
                   type="submit"
                   disabled={!question.trim()}
                   aria-label="Submit question"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#122b23] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.25)] transition hover:brightness-110 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  Ask
+                  Run Query
                 </button>
               )}
             </div>
@@ -377,70 +451,69 @@ export function AskSarathiScreen({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+              className="flex items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div>
-                <p className="font-medium">Request failed</p>
-                <p className="mt-0.5 text-xs">{error}</p>
+                <p className="font-medium text-rose-100">Query failed</p>
+                <p className="mt-0.5 text-xs text-rose-200/90">{error}</p>
               </div>
             </div>
           )}
 
-          {/* Grounded answer card */}
           {lastResult && !running && (
-            <div className="rounded-lg border border-stone-200 bg-white p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
+            <div className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${
                       lastResult.status === "answered"
-                        ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                         : lastResult.status === "insufficient_evidence"
-                        ? "bg-amber-50 text-amber-900 border border-amber-200"
-                        : "bg-red-50 text-red-900 border border-red-200"
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        : "border-rose-500/30 bg-rose-500/10 text-rose-300"
                     }`}
                   >
                     {lastResult.status.replace(/_/g, " ")}
                   </span>
                   {lastResult.route === "exact_jira_lookup" && (
-                    <span className="rounded-full border border-stone-200 bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                      Exact SQL Lookup (LLM bypassed)
+                    <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-medium text-cyan-200">
+                      Direct SQL Route (No LLM)
                     </span>
                   )}
                   {lastResult.generation?.model &&
                     lastResult.route !== "exact_jira_lookup" && (
-                    <span className="text-xs font-mono text-stone-500">
-                      {lastResult.generation.provider}:{lastResult.generation.model}
-                    </span>
-                  )}
+                      <span className="rounded-md bg-slate-950 px-2 py-0.5 font-mono text-xs text-slate-400">
+                        {lastResult.generation.provider}:{lastResult.generation.model}
+                      </span>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleCopy()}
-                    className="inline-flex items-center gap-1 rounded border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
                   >
                     {copied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-700" />
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
                         Copied
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        Copy
+                        Copy Brief
                       </>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={onOpenInspector}
-                    className="inline-flex items-center gap-1 rounded border border-emerald-800/30 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900 hover:bg-emerald-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
                   >
                     <SearchCode className="h-3.5 w-3.5" />
-                    Retrieval Inspector
+                    Open Ranking Trace
                   </button>
                 </div>
               </div>
@@ -452,11 +525,11 @@ export function AskSarathiScreen({
                 lastResult.status === "generation_failed") && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
+                  className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200"
                 >
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                   <div>
-                    <p className="font-semibold">
+                    <p className="font-semibold text-amber-100">
                       {lastResult.status.replace(/_/g, " ")}
                     </p>
                     {lastResult.limitations.map((lim, i) => (
@@ -469,25 +542,37 @@ export function AskSarathiScreen({
               )}
 
               {[
-                { title: "Recorded Facts", items: facts },
-                { title: "Reported Statements", items: reported },
-                { title: "Inferred Delivery Risks", items: inferences },
+                {
+                  title: "Verified Ledger",
+                  items: facts,
+                  accent: "border-l-cyan-400",
+                },
+                {
+                  title: "Team Communications",
+                  items: reported,
+                  accent: "border-l-indigo-400",
+                },
+                {
+                  title: "Projected Bottlenecks",
+                  items: inferences,
+                  accent: "border-l-amber-400",
+                },
               ].map(
                 (group) =>
                   group.items.length > 0 && (
-                    <div key={group.title} className="space-y-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    <div key={group.title} className="space-y-2.5">
+                      <h3 className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                         {group.title}
                       </h3>
                       <ul className="space-y-2">
                         {group.items.map((claim, idx) => (
                           <li
                             key={idx}
-                            className="rounded-md border border-stone-100 bg-[#faf9f5] px-3 py-2 text-sm text-stone-800"
+                            className={`rounded-xl border border-slate-800 border-l-4 ${group.accent} bg-slate-950/70 px-4 py-3 text-sm text-slate-200`}
                           >
                             <span>{claim.text}</span>
                             {claim.evidence_ids.length > 0 && (
-                              <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+                              <span className="ml-2 inline-flex flex-wrap gap-1.5 align-middle">
                                 {claim.evidence_ids.map((eid) => {
                                   const cit = citationById.get(eid);
                                   if (!cit) return null;
@@ -496,7 +581,7 @@ export function AskSarathiScreen({
                                       key={eid}
                                       type="button"
                                       onClick={() => onOpenEvidence(cit.record_id)}
-                                      className="inline-flex items-center gap-1 rounded border border-emerald-800/25 bg-emerald-900/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                                      className="inline-flex items-center rounded-md border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/30 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                                     >
                                       {eid}
                                     </button>
@@ -512,11 +597,11 @@ export function AskSarathiScreen({
               )}
 
               {actions.length > 0 && (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    Proposed Human Actions (Advisory Only)
+                <div className="space-y-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+                  <h3 className="text-[11px] font-semibold tracking-wider text-emerald-300 uppercase">
+                    Recommended Operator Steps (Read-Only)
                   </h3>
-                  <ul className="list-disc space-y-1 pl-5 text-xs text-stone-700">
+                  <ul className="list-disc space-y-1.5 pl-5 text-xs text-slate-200">
                     {actions.map((act, idx) => (
                       <li key={idx}>{act}</li>
                     ))}
@@ -527,44 +612,46 @@ export function AskSarathiScreen({
               {lastResult.limitations.length > 0 &&
                 (lastResult.status === "answered" ||
                   lastResult.status === "insufficient_evidence") && (
-                  <div className="rounded-md border border-stone-200 bg-stone-50 p-3 text-xs text-stone-700">
-                    <span className="font-semibold">Limitations: </span>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs text-slate-300">
+                    <span className="font-semibold text-slate-100">Coverage Gaps: </span>
                     {lastResult.limitations.join(" ")}
                   </div>
                 )}
 
               {lastResult.citations.length > 0 && (
-                <div className="space-y-2 border-t border-stone-100 pt-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    {lastResult.citations.length} Source Citations · Click to verify
+                <div className="space-y-3 border-t border-slate-800 pt-4">
+                  <h3 className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                    {lastResult.citations.length} Verified Artifacts · Select to inspect
                   </h3>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     {lastResult.citations.map((cit) => (
                       <button
                         key={cit.id}
                         type="button"
                         onClick={() => onOpenEvidence(cit.record_id)}
-                        className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-left text-xs hover:border-emerald-700/40 hover:bg-emerald-50/50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5 text-left text-xs transition hover:border-cyan-500/40 hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                       >
-                        <span className="font-mono font-semibold text-emerald-900">
-                          {cit.id}
-                        </span>
-                        <SourceBadge sourceType={cit.source_type} />
-                        <span className="max-w-[200px] truncate text-stone-700">
-                          {cit.title}
-                        </span>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="font-mono font-bold text-cyan-300">
+                            {cit.id}
+                          </span>
+                          <SourceBadge sourceType={cit.source_type} />
+                          <span className="truncate text-slate-200">
+                            {cit.title}
+                          </span>
+                        </div>
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px] text-stone-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3 text-[11px] text-slate-400">
                 <span>
-                  Updated {formatTimestamp(lastResult.freshness?.as_of)}
+                  Snapshot {formatTimestamp(lastResult.freshness?.as_of)}
                 </span>
-                <span>
-                  End-to-end:{" "}
+                <span className="font-mono">
+                  Total duration:{" "}
                   {lastResult.timings_ms?.total_ms !== undefined
                     ? `${(lastResult.timings_ms.total_ms / 1000).toFixed(2)} s`
                     : "—"}
@@ -573,59 +660,6 @@ export function AskSarathiScreen({
             </div>
           )}
         </div>
-
-        {/* Right col: Live Retrieval Pipeline stages */}
-        <aside className="rounded-lg border border-stone-200 bg-white p-5 h-fit space-y-4">
-          <h2 className="text-sm font-semibold text-stone-900">
-            Retrieval pipeline
-          </h2>
-          <ol className="space-y-3" aria-label="Backend query pipeline stages">
-            {PIPELINE_STAGES.map((st, idx) => {
-              const hasStarted = Boolean(activeStage);
-              const isDone =
-                hasStarted &&
-                (!running || idx < currentStageIdx || activeStage === "completed");
-              const isActive = running && idx === currentStageIdx;
-
-              return (
-                <li key={st.id} className="flex items-center gap-2.5 text-xs">
-                  {isActive ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
-                  ) : isDone ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  ) : (
-                    <Circle className="h-4 w-4 text-stone-300" />
-                  )}
-                  <span
-                    className={
-                      isActive || isDone
-                        ? "font-medium text-stone-900"
-                        : "text-stone-400"
-                    }
-                  >
-                    {st.label}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div className="border-t border-stone-100 pt-3 text-xs text-stone-600 space-y-1">
-            <div>
-              Response time:{" "}
-              <span className="font-semibold text-emerald-900">
-                {lastResult?.timings_ms?.total_ms !== undefined
-                  ? `${(lastResult.timings_ms.total_ms / 1000).toFixed(2)} s`
-                  : "—"}
-              </span>
-            </div>
-            {lastResult?.timings_ms?.generation_ms !== undefined && (
-              <div className="text-[11px] text-stone-500">
-                Generation: {(lastResult.timings_ms.generation_ms / 1000).toFixed(2)} s
-              </div>
-            )}
-          </div>
-        </aside>
       </div>
     </div>
   );

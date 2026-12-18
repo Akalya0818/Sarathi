@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
-  Compass,
+  ArrowRight,
+  Database,
+  GitBranch,
+  Layers,
   Loader2,
+  Radar,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   ApiError,
@@ -35,13 +40,15 @@ import { RetrievalInspectorScreen } from "./screens/RetrievalInspectorScreen";
 const WORKSPACE_ROLES = [
   {
     username: "demo-analyst",
-    label: "Delivery Analyst",
-    description: "Payment Platform workspace",
+    label: "Release Operations Lead",
+    description: "Payment Platform · Full Cross-Source Scope",
+    badge: "Full Scope",
   },
   {
     username: "demo-restricted",
-    label: "Security Reader",
-    description: "Security & Compliance workspace",
+    label: "Compliance & Audit Viewer",
+    description: "Security & Compliance · Restricted Scope",
+    badge: "Audited Scope",
   },
 ];
 
@@ -213,129 +220,197 @@ export default function App() {
     [activeWorkspaceId, clearCachedWorkspaceData]
   );
 
-  // Unauthenticated view
   if (!token || !activeWorkspaceId) {
+    const readyOk =
+      (readiness?.status === "ready" || readiness?.status === "ok") && !backendError;
+
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f7f6f2] px-4 py-10 text-stone-900">
-        <div className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-6 space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#122b23] text-emerald-200">
-              <Compass className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-stone-900">
-                Sarathi
-              </h1>
-              <p className="text-xs text-stone-500">
-                Delivery Intelligence
-              </p>
-            </div>
-          </div>
+      <div className="bg-telemetry-grid flex min-h-screen items-center justify-center px-4 py-10 text-slate-100">
+        <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0b1120]/90 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8)] backdrop-blur-xl lg:grid-cols-12">
+          {/* Left Hero / Platform Overview */}
+          <div className="flex flex-col justify-between border-b border-slate-800/80 bg-gradient-to-br from-slate-900/95 via-[#0b1326] to-[#081526] p-8 lg:col-span-7 lg:border-r lg:border-b-0 lg:p-10">
+            <div className="space-y-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/15 text-cyan-300 shadow-[0_0_24px_rgba(6,182,212,0.2)]">
+                  <Radar className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <div>
+                  <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+                    Meridian
+                  </h1>
+                  <p className="font-mono text-xs tracking-wider text-cyan-300/80 uppercase">
+                    Release Signal Hub
+                  </p>
+                </div>
+              </div>
 
-          <div className="flex items-center justify-between rounded-md border border-stone-200 bg-[#faf9f5] px-3 py-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  (readiness?.status === "ready" || readiness?.status === "ok") &&
-                  !backendError
-                    ? "bg-emerald-700"
-                    : "bg-amber-500"
-                }`}
-              />
-              <span className="font-medium text-stone-700">
-                {backendError
-                  ? "Backend unavailable"
-                  : readiness?.status === "ready" || readiness?.status === "ok"
-                  ? `Backend ready (${readiness.llm.model})`
-                  : "Checking backend..."}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadReadiness()}
-              aria-label="Retry backend health check"
-              className="text-stone-500 hover:text-stone-900"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-            </button>
-          </div>
+              <div className="space-y-3">
+                <h2 className="font-display text-3xl leading-tight font-bold tracking-tight text-white">
+                  Every launch blocker, commitment, and spec reconciled before release day.
+                </h2>
+                <p className="text-sm leading-relaxed text-slate-400">
+                  Meridian indexes repository policies, chat standups, and issue
+                  trackers into a unified vector-and-lexical engine with row-level
+                  workspace isolation and line-level evidence verification.
+                </p>
+              </div>
 
-          {backendError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-              <span>{backendError}</span>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+                  <Database className="h-4 w-4 text-sky-400" />
+                  <p className="mt-2 text-xs font-semibold text-slate-100">
+                    Dual-Index Search
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Dense vectors + SQL full-text
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+                  <Layers className="h-4 w-4 text-indigo-400" />
+                  <p className="mt-2 text-xs font-semibold text-slate-100">
+                    Parent-Child Segments
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Context headers + reranker
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+                  <GitBranch className="h-4 w-4 text-amber-400" />
+                  <p className="mt-2 text-xs font-semibold text-slate-100">
+                    Risk Dossiers
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Verified facts vs risk flags
+                  </p>
+                </div>
+              </div>
             </div>
-          )}
 
-          {authError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-              <span>{authError}</span>
-            </div>
-          )}
-
-          {authConfig.mode === "enterprise" ? (
-            <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                Enterprise Sign-In
-              </p>
+            <div className="mt-8 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    readyOk
+                      ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                      : "bg-amber-400"
+                  }`}
+                />
+                <span className="font-medium text-slate-200">
+                  {backendError
+                    ? "Engine offline"
+                    : readyOk
+                    ? `Engine active (${readiness.llm.model})`
+                    : "Probing engine health..."}
+                </span>
+              </div>
               <button
                 type="button"
-                disabled={authLoading}
-                onClick={() => void handleEntraSignIn()}
-                className="flex w-full items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 text-left hover:border-emerald-800/40 hover:bg-emerald-950/[0.03] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                onClick={() => void loadReadiness()}
+                aria-label="Retry backend health check"
+                className="rounded-md border border-slate-800 bg-slate-900 p-1.5 text-slate-400 transition hover:border-cyan-500/40 hover:text-cyan-300"
               >
-                <div>
-                  <div className="text-sm font-semibold text-stone-900">
-                    Sign in with Microsoft Entra
-                  </div>
-                  <div className="mt-0.5 text-xs text-stone-500">
-                    Authorization Code + PKCE (organizational account)
-                  </div>
-                </div>
-                {authLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
-                ) : (
-                  <ShieldCheck className="h-4 w-4 text-emerald-800" />
-                )}
+                <RefreshCw className="h-3.5 w-3.5" />
               </button>
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                Select Role
+          </div>
+
+          {/* Right Sign-in Panel */}
+          <div className="flex flex-col justify-center space-y-5 bg-[#0a0f1c] p-8 lg:col-span-5 lg:p-10">
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
+                <Sparkles className="h-3 w-3" />
+                Session Portal
+              </div>
+              <h3 className="mt-3 font-display text-xl font-semibold text-white">
+                Enter Workspace
+              </h3>
+              <p className="mt-1 text-xs text-slate-400">
+                Select an authorized operator profile to inspect live release telemetry.
               </p>
-              {WORKSPACE_ROLES.map((p) => (
+            </div>
+
+            {backendError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <span>{backendError}</span>
+              </div>
+            )}
+
+            {authError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            {authConfig.mode === "enterprise" ? (
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                  Organizational SSO
+                </p>
                 <button
-                  key={p.username}
                   type="button"
                   disabled={authLoading}
-                  onClick={() => void handleLogin(p.username)}
-                  className="flex w-full items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 text-left hover:border-emerald-800/40 hover:bg-emerald-950/[0.03] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  onClick={() => void handleEntraSignIn()}
+                  className="group flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3.5 text-left transition hover:border-cyan-500/50 hover:bg-slate-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                 >
                   <div>
-                    <div className="text-sm font-semibold text-stone-900">
-                      {p.label}
+                    <div className="text-sm font-semibold text-white">
+                      Authenticate with Microsoft Entra
                     </div>
-                    <div className="mt-0.5 text-xs text-stone-500">
-                      {p.description}
+                    <div className="mt-0.5 text-xs text-slate-400">
+                      PKCE organizational single sign-on
                     </div>
                   </div>
                   {authLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
+                    <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
                   ) : (
-                    <ShieldCheck className="h-4 w-4 text-emerald-800" />
+                    <ShieldCheck className="h-4 w-4 text-cyan-400 transition-transform group-hover:translate-x-0.5" />
                   )}
                 </button>
-              ))}
-            </div>
-          )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                  Operator Profiles
+                </p>
+                {WORKSPACE_ROLES.map((p) => (
+                  <button
+                    key={p.username}
+                    type="button"
+                    disabled={authLoading}
+                    onClick={() => void handleLogin(p.username)}
+                    className="group flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3.5 text-left transition hover:border-cyan-500/50 hover:bg-slate-900 hover:shadow-[0_0_24px_rgba(6,182,212,0.1)] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-white">
+                          {p.label}
+                        </span>
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                          {p.badge}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {p.description}
+                      </div>
+                    </div>
+                    {authLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+                    ) : (
+                      <ArrowRight className="h-4 w-4 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-cyan-400" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );

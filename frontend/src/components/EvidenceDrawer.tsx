@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Calendar,
   ExternalLink,
+  Hash,
   Link2,
   Loader2,
   ShieldAlert,
@@ -64,7 +66,7 @@ export function EvidenceDrawer({
         setError(
           err instanceof Error
             ? err.message
-            : "Unable to verify and load authorized evidence."
+            : "Unable to verify permissions for this artifact."
         );
       })
       .finally(() => {
@@ -83,7 +85,7 @@ export function EvidenceDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-stone-950/40"
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/75 backdrop-blur-sm"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -93,121 +95,143 @@ export function EvidenceDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Evidence details"
-        className="flex h-full w-full max-w-xl flex-col border-l border-stone-200 bg-[#faf9f5] text-stone-900 shadow-lg"
+        className="flex h-full w-full max-w-2xl flex-col border-l border-slate-800 bg-[#0b1120] text-slate-100 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-stone-200 bg-white px-5 py-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between border-b border-slate-800 bg-[#0f172a]/90 px-6 py-4">
+          <div className="flex items-center gap-3">
             {evidence && <SourceBadge sourceType={evidence.source_type} />}
-            <h2 className="text-sm font-semibold text-stone-900">
-              Authorized Source Evidence
-            </h2>
+            <div>
+              <h2 className="text-sm font-semibold tracking-tight text-white">
+                Verified Source Artifact
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Live workspace ACL &amp; revision check
+              </p>
+            </div>
           </div>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close evidence drawer"
-            className="rounded-md p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+            className="rounded-lg border border-slate-700/80 bg-slate-800/70 p-1.5 text-slate-300 transition hover:border-cyan-500/40 hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 space-y-5 overflow-y-auto p-6">
           {loading && (
             <div
               role="status"
-              className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white p-4 text-sm text-stone-600"
+              className="flex items-center gap-3 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4 text-sm text-cyan-200"
             >
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
-              <span>Revalidating authorization and loading active revision...</span>
+              <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+              <span>Verifying tenant access and fetching active revision...</span>
             </div>
           )}
 
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+              className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
             >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div>
-                <p className="font-medium">Evidence unavailable</p>
-                <p className="mt-1 text-xs text-red-800">{error}</p>
+                <p className="font-medium text-rose-100">Artifact access blocked</p>
+                <p className="mt-1 text-xs text-rose-200/90">{error}</p>
               </div>
             </div>
           )}
 
           {evidence && (
             <>
-              <div className="rounded-lg border border-stone-200 bg-white p-4 space-y-3">
+              <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/75 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-mono text-stone-500">
+                  <span className="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs text-cyan-300">
                     {evidence.project_key} · {evidence.external_id}
                   </span>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-900">
-                    Rev {evidence.revision_number}
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                    Revision {evidence.revision_number}
                   </span>
                 </div>
 
-                <h3 className="text-base font-semibold text-stone-900">
+                <h3 className="text-base font-semibold text-white">
                   {evidence.title}
                 </h3>
 
-                <dl className="grid grid-cols-1 gap-2 border-t border-stone-100 pt-3 text-xs sm:grid-cols-2">
-                  <div className="flex items-center gap-1.5 text-stone-600">
-                    <User className="h-3.5 w-3.5 text-stone-400" />
-                    <dt className="font-medium">Author:</dt>
-                    <dd>{evidence.author ?? "Not recorded"}</dd>
+                <dl className="grid grid-cols-1 gap-3 border-t border-slate-800 pt-4 text-xs sm:grid-cols-2">
+                  <div className="flex items-center gap-2 text-slate-300">
+                    <User className="h-3.5 w-3.5 text-slate-500" />
+                    <dt className="text-slate-400">Contributor:</dt>
+                    <dd className="font-medium text-slate-100">
+                      {evidence.author ?? "Unassigned"}
+                    </dd>
                   </div>
-                  <div className="text-stone-600">
-                    <dt className="inline font-medium">Event time: </dt>
-                    <dd className="inline">{formatTimestamp(evidence.event_time)}</dd>
+                  <div className="flex items-center gap-2 text-slate-300">
+                    <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                    <dt className="text-slate-400">Recorded at:</dt>
+                    <dd className="font-medium text-slate-100">
+                      {formatTimestamp(evidence.event_time)}
+                    </dd>
                   </div>
-                  <div className="text-stone-600">
-                    <dt className="inline font-medium">Ingested: </dt>
-                    <dd className="inline">{formatTimestamp(evidence.ingested_at)}</dd>
+                  <div className="flex items-center gap-2 text-slate-300">
+                    <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                    <dt className="text-slate-400">Indexed at:</dt>
+                    <dd className="font-medium text-slate-100">
+                      {formatTimestamp(evidence.ingested_at)}
+                    </dd>
                   </div>
-                  <div className="text-stone-600">
-                    <dt className="inline font-medium">Hash: </dt>
-                    <dd className="inline font-mono">
+                  <div className="flex items-center gap-2 text-slate-300">
+                    <Hash className="h-3.5 w-3.5 text-slate-500" />
+                    <dt className="text-slate-400">Checksum:</dt>
+                    <dd className="font-mono text-cyan-300">
                       {evidence.content_hash.slice(0, 12)}
                     </dd>
                   </div>
                 </dl>
 
                 {Object.keys(loc).length > 0 && (
-                  <div className="rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700 space-y-1">
+                  <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-3.5 py-3 text-xs text-slate-300">
                     {typeof loc.repository === "string" && (
                       <div>
-                        <span className="font-medium">Repository:</span> {loc.repository}
+                        <span className="text-slate-400">Repository:</span>{" "}
+                        <span className="font-medium text-slate-100">{loc.repository}</span>
                       </div>
                     )}
                     {typeof loc.path === "string" && (
                       <div>
-                        <span className="font-medium">File path:</span>{" "}
-                        <span className="font-mono">{loc.path}</span>
+                        <span className="text-slate-400">Path:</span>{" "}
+                        <span className="font-mono text-cyan-300">{loc.path}</span>
                       </div>
                     )}
                     {typeof loc.line_start === "number" && (
                       <div>
-                        <span className="font-medium">Lines:</span> {loc.line_start}
-                        {typeof loc.line_end === "number" ? `–${loc.line_end}` : ""}
+                        <span className="text-slate-400">Line span:</span>{" "}
+                        <span className="font-mono text-slate-100">
+                          {loc.line_start}
+                          {typeof loc.line_end === "number" ? `–${loc.line_end}` : ""}
+                        </span>
                       </div>
                     )}
                     {typeof loc.conversation_id === "string" && (
                       <div>
-                        <span className="font-medium">Conversation ID:</span>{" "}
-                        <span className="font-mono">{loc.conversation_id}</span>
+                        <span className="text-slate-400">Thread ID:</span>{" "}
+                        <span className="font-mono text-indigo-300">
+                          {loc.conversation_id}
+                        </span>
                       </div>
                     )}
                     {typeof loc.channel === "string" && (
                       <div>
-                        <span className="font-medium">Channel:</span> {loc.channel}
+                        <span className="text-slate-400">Channel:</span>{" "}
+                        <span className="text-slate-100">{loc.channel}</span>
                       </div>
                     )}
                     {typeof loc.issue_key === "string" && (
                       <div>
-                        <span className="font-medium">Jira issue:</span> {loc.issue_key}
+                        <span className="text-slate-400">Ticket key:</span>{" "}
+                        <span className="font-mono text-amber-300">{loc.issue_key}</span>
                       </div>
                     )}
                   </div>
@@ -219,17 +243,17 @@ export function EvidenceDrawer({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 transition hover:bg-cyan-500/20 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      Open source reference
+                      Open external artifact
                     </a>
                   ) : (
-                    <div className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+                    <div className="inline-flex items-center gap-1.5 text-xs text-slate-400">
                       <Link2 className="h-3.5 w-3.5" />
                       <span>
-                        Reference ID:{" "}
-                        <code className="font-mono text-stone-700">
+                        Artifact UUID:{" "}
+                        <code className="font-mono text-slate-200">
                           {evidence.record_id}
                         </code>
                       </span>
@@ -238,11 +262,11 @@ export function EvidenceDrawer({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-stone-200 bg-white p-4">
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                  Source Excerpt
+              <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-5">
+                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Artifact Body
                 </h4>
-                <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-stone-800">
+                <pre className="whitespace-pre-wrap break-words rounded-lg border border-slate-800/80 bg-slate-950/80 p-4 font-mono text-xs leading-relaxed text-slate-200">
                   {evidence.normalized_text}
                 </pre>
               </div>

@@ -63,7 +63,7 @@ export function DeliveryEpisodesScreen({
       if (err instanceof ApiError && err.status === 401) {
         onAuthExpired();
       }
-      setError(err instanceof Error ? err.message : "Failed to load episodes");
+      setError(err instanceof Error ? err.message : "Failed to load risk dossiers");
     } finally {
       setLoading(false);
     }
@@ -74,28 +74,28 @@ export function DeliveryEpisodesScreen({
   }, [load]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 px-6 py-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-            Delivery Episodes
+          <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+            Risk Dossiers
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Issue-centric delivery tracking across GitHub, Teams, and Jira.
+          <p className="mt-1 text-sm text-slate-400">
+            Consolidated ticket health combining Jira state, chat commitments, and engineering specs.
           </p>
         </div>
 
-        <div className="w-full sm:w-56">
+        <div className="w-full sm:w-64">
           <label htmlFor="episode-issue-filter" className="sr-only">
-            Filter by issue key
+            Filter by ticket key
           </label>
           <input
             id="episode-issue-filter"
             type="text"
             value={issueFilter}
             onChange={(e) => setIssueFilter(e.target.value)}
-            placeholder="Filter by issue (e.g. PAY-104)"
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900"
+            placeholder="Search ticket key (e.g. PAY-104)"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
           />
         </div>
       </div>
@@ -103,24 +103,24 @@ export function DeliveryEpisodesScreen({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white p-6 text-sm text-stone-600">
-          <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
-          <span>Loading authorized delivery episodes...</span>
+        <div className="flex items-center gap-2.5 rounded-2xl border border-slate-800 bg-slate-900/75 p-6 text-sm text-slate-300">
+          <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+          <span>Compiling authorized risk dossiers...</span>
         </div>
       ) : episodes.length === 0 ? (
-        <div className="rounded-lg border border-stone-200 bg-white p-6 text-sm text-stone-600">
-          No delivery episodes found for this workspace or filter.
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-6 text-sm text-slate-400">
+          No risk dossiers match the active workspace or ticket filter.
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {episodes.map((ep) => {
             const s = ep.summary ?? {};
             const requirements =
@@ -137,51 +137,57 @@ export function DeliveryEpisodesScreen({
             return (
               <article
                 key={ep.episode_id}
-                className="rounded-lg border border-stone-200 bg-white p-5 space-y-4"
+                className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/75 p-6"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <GitBranch className="h-4 w-4 text-emerald-800" />
-                      <span className="font-mono text-sm font-semibold text-emerald-950">
+                      <div className="rounded-lg bg-cyan-500/10 p-1.5 text-cyan-400">
+                        <GitBranch className="h-4 w-4" />
+                      </div>
+                      <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-sm font-bold text-cyan-300">
                         {ep.issue_key}
                       </span>
-                      <span className="rounded border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-medium text-stone-700">
-                        Jira: {s.recorded_state?.status ?? ep.status}
+                      <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-200">
+                        Tracker: {s.recorded_state?.status ?? ep.status}
                       </span>
-                      <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
                         {ep.verification_state}
                       </span>
                     </div>
-                    <h2 className="mt-1 text-base font-semibold text-stone-900">
+                    <h2 className="mt-2 font-display text-lg font-semibold text-white">
                       {ep.title}
                     </h2>
                   </div>
 
-                  <div className="text-right text-xs text-stone-600">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-2.5 text-right text-xs text-slate-400">
                     <div>
-                      Owner/Assignee:{" "}
-                      <span className="font-medium text-stone-900">
+                      Lead Owner:{" "}
+                      <span className="font-semibold text-slate-100">
                         {s.recorded_state?.assignee ?? ep.owner}
                       </span>
                     </div>
-                    <div>Due: {formatTimestamp(ep.due_date)}</div>
+                    <div className="mt-0.5">
+                      Target Date:{" "}
+                      <span className="font-mono text-slate-200">
+                        {formatTimestamp(ep.due_date)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Recorded Facts vs Inferred Risks */}
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <div className="rounded-md border border-stone-200 bg-[#faf9f5] p-4 space-y-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-600">
-                      Recorded Facts &amp; Signals
+                  <div className="space-y-3.5 rounded-xl border border-slate-800 bg-slate-950/65 p-5">
+                    <h3 className="text-xs font-semibold tracking-wider text-cyan-300 uppercase">
+                      Corroborated Signals
                     </h3>
 
                     {requirements.length > 0 && (
                       <div>
-                        <p className="text-[11px] font-semibold text-stone-500">
-                          Requirements
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          Acceptance Scope
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-stone-800">
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-200">
                           {requirements.map((r, i) => (
                             <li key={i}>{itemText(r)}</li>
                           ))}
@@ -191,10 +197,10 @@ export function DeliveryEpisodesScreen({
 
                     {commitments.length > 0 && (
                       <div>
-                        <p className="text-[11px] font-semibold text-stone-500">
-                          Commitments
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          Owner Pledges
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-stone-800">
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-200">
                           {commitments.map((c, i) => (
                             <li key={i}>{itemText(c)}</li>
                           ))}
@@ -203,11 +209,11 @@ export function DeliveryEpisodesScreen({
                     )}
 
                     {blockers.length > 0 && (
-                      <div>
-                        <p className="text-[11px] font-semibold text-red-800">
-                          Reported Blockers
+                      <div className="rounded-lg border border-rose-500/25 bg-rose-500/10 p-3">
+                        <p className="text-[11px] font-semibold text-rose-300">
+                          Active Impediments
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-red-950">
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-rose-100">
                           {blockers.map((b, i) => (
                             <li key={i}>{itemText(b)}</li>
                           ))}
@@ -217,10 +223,10 @@ export function DeliveryEpisodesScreen({
 
                     {dependencies.length > 0 && (
                       <div>
-                        <p className="text-[11px] font-semibold text-stone-500">
-                          Dependencies
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          Upstream Dependencies
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-stone-800">
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-200">
                           {dependencies.map((d, i) => (
                             <li key={i}>{itemText(d)}</li>
                           ))}
@@ -229,15 +235,17 @@ export function DeliveryEpisodesScreen({
                     )}
                   </div>
 
-                  <div className="rounded-md border border-amber-200/80 bg-amber-50/40 p-4 space-y-3">
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-950">
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
-                      Inferred Risks &amp; Proposed Human Actions
+                  <div className="space-y-3.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-5">
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-amber-300 uppercase">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                      Projected Bottlenecks &amp; Operator Steps
                     </h3>
 
                     {conflicts.length > 0 && (
-                      <div className="rounded border border-amber-200 bg-white p-2.5 text-xs text-amber-950 space-y-1">
-                        <p className="font-semibold">Conflicting Evidence</p>
+                      <div className="space-y-1 rounded-lg border border-amber-500/30 bg-slate-950/80 p-3 text-xs text-amber-200">
+                        <p className="font-semibold text-amber-300">
+                          Contradictions Detected
+                        </p>
                         {conflicts.map((cf, i) => (
                           <p key={i}>{itemText(cf)}</p>
                         ))}
@@ -246,10 +254,10 @@ export function DeliveryEpisodesScreen({
 
                     {risks.length > 0 && (
                       <div>
-                        <p className="text-[11px] font-semibold text-amber-900">
-                          Inferred Delivery Risks
+                        <p className="text-[11px] font-semibold text-amber-200">
+                          Delivery Risk Signals
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-stone-800">
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-200">
                           {risks.map((r, i) => (
                             <li key={i}>{r}</li>
                           ))}
@@ -259,10 +267,10 @@ export function DeliveryEpisodesScreen({
 
                     {actions.length > 0 && (
                       <div>
-                        <p className="text-[11px] font-semibold text-emerald-900">
-                          Proposed Human Actions (No Auto-Writeback)
+                        <p className="text-[11px] font-semibold text-emerald-300">
+                          Advisory Next Steps (Read-Only)
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-stone-800">
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-200">
                           {actions.map((a, i) => (
                             <li key={i}>{a}</li>
                           ))}
@@ -272,17 +280,17 @@ export function DeliveryEpisodesScreen({
                   </div>
                 </div>
 
-                {/* Historical Timeline */}
                 {timeline.length > 0 && (
-                  <div className="border-t border-stone-100 pt-3">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                      Historical Timeline
+                  <div className="border-t border-slate-800 pt-4">
+                    <p className="mb-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                      Chronological Change Log
                     </p>
-                    <ul className="space-y-1.5 text-xs text-stone-700">
+                    <ul className="space-y-2 border-l border-slate-800 pl-4 text-xs text-slate-300">
                       {timeline.map((ev, i) => (
-                        <li key={i} className="flex flex-wrap items-center gap-2">
+                        <li key={i} className="relative flex flex-wrap items-center gap-2">
+                          <span className="absolute -left-[21px] h-2 w-2 rounded-full bg-cyan-400" />
                           {typeof ev === "object" && ev.time && (
-                            <span className="font-mono text-[11px] text-stone-500">
+                            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">
                               {formatTimestamp(ev.time)}
                             </span>
                           )}
@@ -293,11 +301,10 @@ export function DeliveryEpisodesScreen({
                   </div>
                 )}
 
-                {/* Supporting Citations */}
                 {ep.evidence.length > 0 && (
-                  <div className="border-t border-stone-100 pt-3">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                      Supporting Evidence ({ep.evidence.length})
+                  <div className="border-t border-slate-800 pt-4">
+                    <p className="mb-2.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                      Linked Source Artifacts ({ep.evidence.length})
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {ep.evidence.map((ev, idx) => (
@@ -305,23 +312,23 @@ export function DeliveryEpisodesScreen({
                           key={`${ev.record_id}-${ev.role}-${idx}`}
                           type="button"
                           onClick={() => onOpenEvidence(ev.record_id)}
-                          className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-xs hover:border-emerald-700/40 hover:bg-emerald-50/50"
+                          className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs transition hover:border-cyan-500/40 hover:bg-slate-900"
                         >
                           <SourceBadge sourceType={ev.source_type} />
-                          <span className="max-w-[200px] truncate text-stone-800">
-                            {ev.title ?? `${ev.role} evidence`}
+                          <span className="max-w-[200px] truncate text-slate-200">
+                            {ev.title ?? `${ev.role} artifact`}
                           </span>
-                          <ExternalLink className="h-3 w-3 text-stone-400" />
+                          <ExternalLink className="h-3 w-3 text-slate-500" />
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                   <ShieldAlert className="h-3.5 w-3.5" />
                   <span>
-                    Read-only synthesis · Recomputed {formatTimestamp(ep.recomputed_at)}
+                    Non-mutating synthesis · Refreshed {formatTimestamp(ep.recomputed_at)}
                   </span>
                 </div>
               </article>

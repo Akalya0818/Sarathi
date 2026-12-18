@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   Cpu,
   Database,
@@ -57,7 +58,7 @@ export function OverviewScreen({
       }
       setOverview(null);
       setEpisodes([]);
-      setError(err instanceof Error ? err.message : "Failed to load overview");
+      setError(err instanceof Error ? err.message : "Failed to load control tower telemetry");
     } finally {
       setLoading(false);
     }
@@ -67,200 +68,252 @@ export function OverviewScreen({
     void load();
   }, [load]);
 
+  const totalChunks = overview?.chunk_counts.total ?? 0;
+  const readyPct =
+    totalChunks > 0
+      ? Math.round(((overview?.chunk_counts.ready ?? 0) / totalChunks) * 100)
+      : 0;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/90 bg-gradient-to-r from-slate-900/90 via-[#0d1527] to-slate-900/90 px-6 py-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-            Overview
+          <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+            Control Tower
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Authorized workspace inventory, indexing state, and local RAG runtime.
+          <p className="mt-1 text-sm text-slate-400">
+            Live repository inventory, segment indexing progress, and local inference configuration.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/40 hover:bg-slate-800 hover:text-white disabled:opacity-50"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh
+          <RefreshCw className={`h-3.5 w-3.5 text-cyan-400 ${loading ? "animate-spin" : ""}`} />
+          Sync View
         </button>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
       {overview && (
         <>
-          {/* Source & Chunk summary cards */}
-          <section aria-label="Workspace metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-stone-200 bg-white p-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-stone-500">
-                <FileText className="h-4 w-4 text-emerald-800" />
-                GitHub Documents
+          <section
+            aria-label="Workspace metrics"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur-md">
+              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 to-cyan-400" />
+              <div className="flex items-center justify-between text-xs font-medium text-slate-400">
+                <span>Repository Specs</span>
+                <div className="rounded-lg bg-sky-500/10 p-1.5 text-sky-400">
+                  <FileText className="h-4 w-4" />
+                </div>
               </div>
-              <p className="mt-2 text-2xl font-semibold text-stone-900">
+              <p className="mt-3 font-display text-3xl font-bold tracking-tight text-white tabular-nums">
                 {overview.source_counts.github}
               </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Policy docs &amp; architecture guides
+              </p>
             </div>
 
-            <div className="rounded-lg border border-stone-200 bg-white p-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-stone-500">
-                <MessageSquare className="h-4 w-4 text-emerald-800" />
-                Teams Conversations &amp; Messages
+            <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur-md">
+              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-400 to-violet-400" />
+              <div className="flex items-center justify-between text-xs font-medium text-slate-400">
+                <span>Chat Threads &amp; Segments</span>
+                <div className="rounded-lg bg-indigo-500/10 p-1.5 text-indigo-400">
+                  <MessageSquare className="h-4 w-4" />
+                </div>
               </div>
-              <p className="mt-2 text-2xl font-semibold text-stone-900">
+              <p className="mt-3 font-display text-3xl font-bold tracking-tight text-white tabular-nums">
                 {overview.source_counts.teams_conversations}
-                <span className="ml-2 text-sm font-normal text-stone-500">
-                  ({overview.source_counts.teams_messages} chunks)
+                <span className="ml-2 font-sans text-xs font-normal text-slate-400">
+                  ({overview.source_counts.teams_messages} segments)
                 </span>
               </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Standup pledges &amp; escalations
+              </p>
             </div>
 
-            <div className="rounded-lg border border-stone-200 bg-white p-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-stone-500">
-                <KanbanSquare className="h-4 w-4 text-emerald-800" />
-                Jira Issues
+            <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur-md">
+              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-400" />
+              <div className="flex items-center justify-between text-xs font-medium text-slate-400">
+                <span>Tracked Tickets</span>
+                <div className="rounded-lg bg-amber-500/10 p-1.5 text-amber-400">
+                  <KanbanSquare className="h-4 w-4" />
+                </div>
               </div>
-              <p className="mt-2 text-2xl font-semibold text-stone-900">
+              <p className="mt-3 font-display text-3xl font-bold tracking-tight text-white tabular-nums">
                 {overview.source_counts.jira}
               </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Sprint tickets &amp; field transitions
+              </p>
             </div>
 
-            <div className="rounded-lg border border-stone-200 bg-white p-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-stone-500">
-                <Layers className="h-4 w-4 text-emerald-800" />
-                Indexed Chunks
+            <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur-md">
+              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-400" />
+              <div className="flex items-center justify-between text-xs font-medium text-slate-400">
+                <span>Vector Segments</span>
+                <div className="rounded-lg bg-emerald-500/10 p-1.5 text-emerald-400">
+                  <Layers className="h-4 w-4" />
+                </div>
               </div>
-              <p className="mt-2 text-2xl font-semibold text-stone-900">
+              <p className="mt-3 font-display text-3xl font-bold tracking-tight text-white tabular-nums">
                 {overview.chunk_counts.total}
               </p>
-              <p className="mt-1 text-xs text-stone-600">
-                Ready: {overview.chunk_counts.ready} · Pending:{" "}
-                {overview.chunk_counts.pending} · Failed: {overview.chunk_counts.failed}
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all"
+                  style={{ width: `${readyPct}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Indexed: {overview.chunk_counts.ready} · Queued:{" "}
+                {overview.chunk_counts.pending} · Errors: {overview.chunk_counts.failed}
               </p>
             </div>
           </section>
 
-          {/* Runtime & Database readiness */}
-          <section className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-stone-200 bg-white p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                <Database className="h-4 w-4 text-emerald-800" />
-                PostgreSQL &amp; Retrieval Pipeline
+          <section className="grid gap-4 lg:grid-cols-12">
+            <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-6 lg:col-span-7">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                  <div className="rounded-lg bg-cyan-500/10 p-1.5 text-cyan-400">
+                    <Database className="h-4 w-4" />
+                  </div>
+                  Storage &amp; Hybrid Search Engine
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {readiness?.database.connected && readiness.database.pgvector_installed
+                    ? "Operational"
+                    : "Offline"}
+                </span>
               </div>
-              <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                <div>
-                  <dt className="text-stone-500">PostgreSQL + pgvector</dt>
-                  <dd className="mt-0.5 flex items-center gap-1 font-medium text-stone-900">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+
+              <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">pgvector + SQL Engine</dt>
+                  <dd className="mt-1 flex items-center gap-1.5 font-medium text-slate-100">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                     {readiness?.database.connected && readiness.database.pgvector_installed
-                      ? "Connected & ready"
-                      : "Unavailable"}
+                      ? "Operational"
+                      : "Offline"}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-stone-500">Embedding Model</dt>
-                  <dd className="mt-0.5 font-mono text-stone-900">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">Dense Encoder</dt>
+                  <dd className="mt-1 font-mono text-cyan-300">
                     {overview.runtime_config.dense_model} (
                     {overview.runtime_config.dense_dimension}d)
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-stone-500">Reranker</dt>
-                  <dd className="mt-0.5 font-mono text-stone-900">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">Cross-Encoder</dt>
+                  <dd className="mt-1 font-mono text-indigo-300">
                     {overview.runtime_config.reranker_model}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-stone-500">Retrieval Top-K / Rerank Top-N</dt>
-                  <dd className="mt-0.5 text-stone-900">
-                    Dense {overview.runtime_config.dense_top_k} · FTS{" "}
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">
+                    Retrieval Funnel Cutoffs
+                  </dt>
+                  <dd className="mt-1 font-mono text-slate-200">
+                    Vector {overview.runtime_config.dense_top_k} · FTS{" "}
                     {overview.runtime_config.lexical_top_k} · Rerank{" "}
-                    {overview.runtime_config.rerank_top_n} · Evidence{" "}
+                    {overview.runtime_config.rerank_top_n} · Top{" "}
                     {overview.runtime_config.evidence_top_k}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="rounded-lg border border-stone-200 bg-white p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                <Cpu className="h-4 w-4 text-emerald-800" />
-                Generation &amp; Profile
+            <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-6 lg:col-span-5">
+              <div className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                <div className="rounded-lg bg-indigo-500/10 p-1.5 text-indigo-400">
+                  <Cpu className="h-4 w-4" />
+                </div>
+                Inference &amp; Runtime Profile
               </div>
-              <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                <div>
-                  <dt className="text-stone-500">LLM Provider</dt>
-                  <dd className="mt-0.5 font-medium text-stone-900">
+
+              <dl className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">Model Vendor</dt>
+                  <dd className="mt-1 font-semibold text-white capitalize">
                     {overview.runtime_config.llm_provider}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-stone-500">Selected Model</dt>
-                  <dd className="mt-0.5 font-mono text-stone-900">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">Active Model</dt>
+                  <dd className="mt-1 truncate font-mono text-cyan-300">
                     {overview.runtime_config.llm_model}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-stone-500">Hardware Profile</dt>
-                  <dd className="mt-0.5 font-medium text-stone-900">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">Compute Tier</dt>
+                  <dd className="mt-1 font-mono font-medium text-slate-200">
                     {overview.runtime_config.hardware_profile}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-stone-500">Delivery Episodes</dt>
-                  <dd className="mt-0.5 font-medium text-stone-900">
-                    {overview.episode_count} available
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+                  <dt className="text-[11px] text-slate-400">Risk Dossiers</dt>
+                  <dd className="mt-1 font-semibold text-amber-300">
+                    {overview.episode_count} compiled
                   </dd>
                 </div>
               </dl>
             </div>
           </section>
 
-          {/* Delivery Episodes & Recent Jobs */}
           <section className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-stone-200 bg-white p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                  <GitBranch className="h-4 w-4 text-emerald-800" />
-                  Available Delivery Episodes ({episodes.length})
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                  <div className="rounded-lg bg-amber-500/10 p-1.5 text-amber-400">
+                    <GitBranch className="h-4 w-4" />
+                  </div>
+                  Active Risk Dossiers ({episodes.length})
                 </div>
                 <button
                   type="button"
                   onClick={onNavigateToEpisodes}
-                  className="text-xs font-medium text-emerald-800 hover:underline"
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-cyan-300 transition hover:bg-cyan-500/20"
                 >
-                  View all
+                  Inspect all
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
               </div>
               {episodes.length === 0 ? (
-                <p className="text-xs text-stone-500">
-                  No delivery episodes computed yet for this workspace.
+                <p className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-400">
+                  No risk dossiers have been compiled for this tenant yet.
                 </p>
               ) : (
-                <ul className="divide-y divide-stone-100 text-xs">
+                <ul className="space-y-2 text-xs">
                   {episodes.slice(0, 6).map((ep) => (
                     <li
                       key={ep.episode_id}
-                      className="flex items-center justify-between gap-2 py-2"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5"
                     >
                       <div className="min-w-0">
-                        <span className="font-mono font-semibold text-emerald-900">
+                        <span className="font-mono font-semibold text-cyan-300">
                           {ep.issue_key}
                         </span>{" "}
-                        <span className="truncate text-stone-800">{ep.title}</span>
+                        <span className="truncate text-slate-200">{ep.title}</span>
                       </div>
-                      <span className="shrink-0 rounded border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] text-stone-700">
+                      <span className="shrink-0 rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
                         {ep.status}
                       </span>
                     </li>
@@ -269,48 +322,48 @@ export function OverviewScreen({
               )}
             </div>
 
-            <div className="rounded-lg border border-stone-200 bg-white p-5">
-              <h2 className="mb-3 text-sm font-semibold text-stone-900">
-                Recent Ingestion &amp; Indexing Jobs
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
+              <h2 className="mb-4 text-sm font-semibold text-white">
+                Pipeline Execution Log
               </h2>
               {overview.recent_jobs.length === 0 ? (
-                <p className="text-xs text-stone-500">
-                  No jobs recorded yet in this workspace.
+                <p className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-400">
+                  No pipeline runs recorded in this workspace yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-xl border border-slate-800/80 bg-slate-950/60">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-stone-200 text-stone-500">
-                        <th className="py-1.5 pr-3 font-medium">Type</th>
-                        <th className="py-1.5 pr-3 font-medium">Status</th>
-                        <th className="py-1.5 pr-3 font-medium">Items</th>
-                        <th className="py-1.5 font-medium">Finished</th>
+                      <tr className="border-b border-slate-800 text-slate-400">
+                        <th className="px-3.5 py-2.5 font-medium">Pipeline</th>
+                        <th className="px-3.5 py-2.5 font-medium">Outcome</th>
+                        <th className="px-3.5 py-2.5 font-medium">Processed</th>
+                        <th className="px-3.5 py-2.5 font-medium">Timestamp</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stone-100">
+                    <tbody className="divide-y divide-slate-800/70">
                       {overview.recent_jobs.slice(0, 6).map((job) => (
-                        <tr key={job.job_id}>
-                          <td className="py-1.5 pr-3 font-mono text-stone-800">
+                        <tr key={job.job_id} className="hover:bg-slate-900/60">
+                          <td className="px-3.5 py-2.5 font-mono text-slate-200">
                             {job.job_type}
                           </td>
-                          <td className="py-1.5 pr-3">
+                          <td className="px-3.5 py-2.5">
                             <span
-                              className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                              className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                                 job.status === "completed"
-                                  ? "bg-emerald-50 text-emerald-900"
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                                   : job.status === "failed"
-                                  ? "bg-red-50 text-red-800"
-                                  : "bg-stone-100 text-stone-700"
+                                  ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
+                                  : "border-slate-700 bg-slate-800 text-slate-300"
                               }`}
                             >
                               {job.status}
                             </span>
                           </td>
-                          <td className="py-1.5 pr-3 text-stone-700">
+                          <td className="px-3.5 py-2.5 font-mono text-slate-300">
                             {job.processed_items}/{job.total_items}
                           </td>
-                          <td className="py-1.5 text-stone-500">
+                          <td className="px-3.5 py-2.5 text-slate-400">
                             {formatTimestamp(job.finished_at ?? job.started_at)}
                           </td>
                         </tr>

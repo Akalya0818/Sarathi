@@ -42,26 +42,31 @@ export function RetrievalInspectorScreen({
 
   if (!lastResult || !diag) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-          Retrieval Inspector
-        </h1>
-        <div className="rounded-lg border border-stone-200 bg-white p-6 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-            <SearchCode className="h-4 w-4 text-emerald-800" />
-            No retrieval trace loaded yet
+      <div className="space-y-5">
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/75 px-6 py-5">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+            Ranking Trace
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Inspect vector similarity ranks, PostgreSQL full-text scores, RRF fusion, and cross-encoder reordering.
+          </p>
+        </div>
+        <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-8">
+          <div className="flex items-center gap-2.5 text-sm font-semibold text-white">
+            <SearchCode className="h-5 w-5 text-cyan-400" />
+            No query trace captured yet
           </div>
-          <p className="text-xs text-stone-600">
-            Run a question in Ask Sarathi to inspect live dense vector candidates,
-            PostgreSQL full-text search (ts_rank_cd) candidates, Reciprocal Rank Fusion,
-            and cross-encoder reranking.
+          <p className="max-w-xl text-xs leading-relaxed text-slate-400">
+            Execute a query in Signal Copilot to visualize dense vector candidates,
+            PostgreSQL full-text search (ts_rank_cd) hits, Reciprocal Rank Fusion,
+            and cross-encoder reranking scores.
           </p>
           <button
             type="button"
             onClick={onGoToAsk}
-            className="rounded-md bg-[#122b23] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+            className="rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.2)] transition hover:brightness-110"
           >
-            Go to Ask Sarathi
+            Launch Signal Copilot
           </button>
         </div>
       </div>
@@ -135,65 +140,63 @@ export function RetrievalInspectorScreen({
   const timings = diag.timings_ms ?? lastResult.timings_ms ?? {};
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-          Retrieval Inspector
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-800/90 bg-slate-900/75 px-6 py-5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+          Ranking Trace
         </h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Transparent breakdown of hybrid retrieval, PostgreSQL full-text search
-          (ts_rank_cd), RRF, and cross-encoder reranking.
+        <p className="mt-1 text-sm text-slate-400">
+          Inspect vector similarity ranks, PostgreSQL full-text scores (ts_rank_cd),
+          RRF fusion, and cross-encoder reordering.
         </p>
       </div>
 
-      {/* Query & Route Summary */}
-      <div className="rounded-lg border border-stone-200 bg-white p-4 space-y-3">
-        <div className="text-xs text-stone-500 uppercase font-semibold tracking-wide">
-          Evaluated Question
+      <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
+        <div className="text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
+          Evaluated Prompt
         </div>
-        <p className="text-sm font-medium text-stone-900">
-          {question ?? "Latest authorized query"}
+        <p className="text-base font-semibold text-white">
+          {question ?? "Latest authorized prompt"}
         </p>
 
-        <div className="grid gap-3 border-t border-stone-100 pt-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <span className="text-stone-500">Query Route: </span>
-            <span className="font-mono font-semibold text-stone-900">
+        <div className="grid gap-3 border-t border-slate-800 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            <span className="text-slate-400">Execution Path</span>
+            <p className="mt-1 font-mono font-semibold text-cyan-300">
               {diag.route ?? lastResult.route ?? "hybrid"}
-            </span>
+            </p>
           </div>
-          <div>
-            <span className="text-stone-500">Reranking: </span>
-            <span className="font-semibold text-stone-900">
-              {diag.reranking_used ? "Executed" : "Skipped"}
-            </span>
-            {diag.fallback_reason && (
-              <span className="ml-1 text-amber-800">({diag.fallback_reason})</span>
-            )}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            <span className="text-slate-400">Cross-Encoder</span>
+            <p className="mt-1 font-semibold text-white">
+              {diag.reranking_used ? "Applied" : "Bypassed"}
+              {diag.fallback_reason && (
+                <span className="ml-1 text-amber-300">({diag.fallback_reason})</span>
+              )}
+            </p>
           </div>
-          <div>
-            <span className="text-stone-500">Candidate Counts: </span>
-            <span className="font-medium text-stone-900">
-              Dense {(diag.dense_candidates ?? []).length} · FTS{" "}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            <span className="text-slate-400">Funnel Volume</span>
+            <p className="mt-1 font-mono text-slate-200">
+              Vector {(diag.dense_candidates ?? []).length} · FTS{" "}
               {(diag.lexical_candidates ?? []).length} · RRF{" "}
-              {(diag.rrf_candidates ?? []).length} · Selected{" "}
+              {(diag.rrf_candidates ?? []).length} · Kept{" "}
               {(diag.selected_evidence ?? []).length}
-            </span>
+            </p>
           </div>
-          <div>
-            <span className="text-stone-500">Bypassed Retrieval: </span>
-            <span className="font-medium text-stone-900">
-              {diag.bypassed_retrieval ? "Yes (Exact SQL)" : "No"}
-            </span>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            <span className="text-slate-400">SQL Bypass</span>
+            <p className="mt-1 font-semibold text-white">
+              {diag.bypassed_retrieval ? "Direct SQL Query" : "No"}
+            </p>
           </div>
         </div>
 
-        {/* Stage timings */}
-        <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-3 text-[11px]">
+        <div className="flex flex-wrap gap-2 border-t border-slate-800 pt-3 text-[11px]">
           {Object.entries(timings).map(([k, v]) => (
             <span
               key={k}
-              className="rounded border border-stone-200 bg-stone-50 px-2 py-0.5 font-mono text-stone-700"
+              className="rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 font-mono text-cyan-200"
             >
               {k}: {typeof v === "number" ? v.toFixed(2) : v} ms
             </span>
@@ -201,81 +204,84 @@ export function RetrievalInspectorScreen({
         </div>
       </div>
 
-      {/* Ranking comparison table */}
-      <div className="rounded-lg border border-stone-200 bg-white overflow-hidden">
-        <div className="border-b border-stone-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-stone-900">
-            Before-vs-After Candidate Ranking
+      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75">
+        <div className="border-b border-slate-800 px-6 py-4">
+          <h2 className="font-display text-base font-semibold text-white">
+            Candidate Funnel &amp; Score Progression
           </h2>
-          <p className="text-[11px] text-stone-500">
-            Scores shown are raw cosine similarity, PostgreSQL FTS ts_rank_cd, RRF, and
-            cross-encoder logits — never confidence percentages.
+          <p className="mt-0.5 text-xs text-slate-400">
+            Raw cosine similarity, PostgreSQL FTS ts_rank_cd, RRF scores, and
+            cross-encoder logits displayed without synthetic percentages.
           </p>
         </div>
 
         {rows.length === 0 ? (
-          <p className="p-4 text-xs text-stone-600">
-            No vector/FTS candidates (exact SQL lookup route bypassed retrieval).
+          <p className="p-6 text-xs text-slate-400">
+            No vector or lexical candidates recorded (direct SQL path bypassed retrieval).
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-stone-50 text-stone-600">
-                <tr className="border-b border-stone-200">
-                  <th className="px-3 py-2 font-medium">Chunk</th>
-                  <th className="px-3 py-2 font-medium">Source</th>
-                  <th className="px-3 py-2 font-medium">Dense Rank (Cosine)</th>
-                  <th className="px-3 py-2 font-medium">Lexical Rank (PG FTS)</th>
-                  <th className="px-3 py-2 font-medium">RRF Rank</th>
-                  <th className="px-3 py-2 font-medium">Reranked Rank</th>
-                  <th className="px-3 py-2 font-medium">Selected</th>
-                  <th className="px-3 py-2 font-medium">Inspect</th>
+              <thead className="bg-slate-950/80 text-slate-400">
+                <tr className="border-b border-slate-800">
+                  <th className="px-4 py-3 font-medium">Segment</th>
+                  <th className="px-4 py-3 font-medium">Feed</th>
+                  <th className="px-4 py-3 font-medium">Dense (Cosine)</th>
+                  <th className="px-4 py-3 font-medium">Lexical (PG FTS)</th>
+                  <th className="px-4 py-3 font-medium">RRF Rank</th>
+                  <th className="px-4 py-3 font-medium">Rerank Position</th>
+                  <th className="px-4 py-3 font-medium">Promoted</th>
+                  <th className="px-4 py-3 font-medium">View</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-slate-800/70">
                 {rows.map((r) => (
                   <tr
                     key={r.chunk_id}
-                    className={r.selected ? "bg-emerald-950/[0.03]" : ""}
+                    className={
+                      r.selected
+                        ? "bg-cyan-500/[0.07] hover:bg-cyan-500/[0.11]"
+                        : "hover:bg-slate-800/40"
+                    }
                   >
-                    <td className="px-3 py-2 font-mono text-stone-800">
+                    <td className="px-4 py-3 font-mono text-slate-200">
                       {r.chunk_id.slice(0, 8)}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-3">
                       <SourceBadge sourceType={r.source_type} />
                     </td>
-                    <td className="px-3 py-2 font-mono">
+                    <td className="px-4 py-3 font-mono text-slate-300">
                       {r.dense_rank !== null
                         ? `#${r.dense_rank} (${r.dense_score?.toFixed(3) ?? "—"})`
                         : "—"}
                     </td>
-                    <td className="px-3 py-2 font-mono">
+                    <td className="px-4 py-3 font-mono text-slate-300">
                       {r.lexical_rank !== null
                         ? `#${r.lexical_rank} (${r.lexical_score?.toFixed(3) ?? "—"})`
                         : "—"}
                     </td>
-                    <td className="px-3 py-2 font-mono">
+                    <td className="px-4 py-3 font-mono text-slate-300">
                       {r.rrf_rank !== null
                         ? `#${r.rrf_rank} (${r.rrf_score?.toFixed(4) ?? "—"})`
                         : "—"}
                     </td>
-                    <td className="px-3 py-2 font-mono">
+                    <td className="px-4 py-3 font-mono text-indigo-300">
                       {r.reranked_rank !== null
                         ? `#${r.reranked_rank} (${r.rerank_score?.toFixed(3) ?? "—"})`
                         : "—"}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-3">
                       {r.selected ? (
-                        <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-300">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Yes
                         </span>
                       ) : (
-                        <span className="text-stone-400">No</span>
+                        <span className="text-slate-500">No</span>
                       )}
                     </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
                         {(r.raw_text || r.parent_text) && (
                           <button
                             type="button"
@@ -284,18 +290,18 @@ export function RetrievalInspectorScreen({
                                 prev === r.chunk_id ? null : r.chunk_id
                               )
                             }
-                            className="text-emerald-800 hover:underline"
+                            className="font-medium text-cyan-300 hover:underline"
                           >
-                            {expandedChunkId === r.chunk_id ? "Hide" : "Text"}
+                            {expandedChunkId === r.chunk_id ? "Hide" : "Payload"}
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => onOpenEvidence(r.record_id)}
-                          className="inline-flex items-center gap-0.5 text-stone-600 hover:text-emerald-900 hover:underline"
+                          className="inline-flex items-center gap-1 text-slate-300 hover:text-cyan-300 hover:underline"
                         >
                           <ExternalLink className="h-3 w-3" />
-                          Source
+                          Artifact
                         </button>
                       </div>
                     </td>
@@ -307,39 +313,38 @@ export function RetrievalInspectorScreen({
         )}
       </div>
 
-      {/* Expanded candidate text & parent context */}
       {expandedChunkId && (
-        <div className="rounded-lg border border-stone-200 bg-white p-4 space-y-3">
+        <div className="space-y-4 rounded-2xl border border-cyan-500/30 bg-slate-900/90 p-6">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Authorized Candidate &amp; Parent Context ({expandedChunkId.slice(0, 8)})
+            <h3 className="text-xs font-semibold tracking-wider text-cyan-300 uppercase">
+              Segment &amp; Parent Payload ({expandedChunkId.slice(0, 8)})
             </h3>
             <button
               type="button"
               onClick={() => setExpandedChunkId(null)}
-              className="text-xs text-stone-500 hover:text-stone-900"
+              className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
             >
-              Close
+              Dismiss
             </button>
           </div>
           {(() => {
             const target = rowMap.get(expandedChunkId);
             if (!target) return null;
             return (
-              <div className="grid gap-3 lg:grid-cols-2">
-                <div className="rounded border border-stone-200 bg-[#faf9f5] p-3">
-                  <p className="mb-1 text-[11px] font-semibold text-stone-500">
-                    Selected Child Chunk
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-4">
+                  <p className="mb-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                    Child Segment
                   </p>
-                  <pre className="whitespace-pre-wrap break-words font-sans text-xs text-stone-800">
+                  <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-200">
                     {target.raw_text ?? "—"}
                   </pre>
                 </div>
-                <div className="rounded border border-stone-200 bg-stone-50 p-3">
-                  <p className="mb-1 text-[11px] font-semibold text-stone-500">
-                    Parent Context
+                <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-4">
+                  <p className="mb-2 text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
+                    Enclosing Parent Context
                   </p>
-                  <pre className="whitespace-pre-wrap break-words font-sans text-xs text-stone-700">
+                  <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-300">
                     {target.parent_text ?? "No parent container attached"}
                   </pre>
                 </div>
