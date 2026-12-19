@@ -16,84 +16,84 @@ test.describe("Sarathi E2E — Live Backend & Gemini Free Tier", () => {
     await page.goto("/");
 
     // 1. Demo authentication
-    await expect(page.getByText("Release Operations Lead")).toBeVisible();
-    await page.getByRole("button", { name: /Release Operations Lead/i }).click();
+    await expect(page.getByText("Delivery Analyst")).toBeVisible();
+    await page.getByRole("button", { name: /Delivery Analyst/i }).click();
 
-    // 2. Control Tower Dashboard
+    // 2. Overview Dashboard
     await expect(
-      page.getByRole("heading", { name: "Control Tower" })
+      page.getByRole("heading", { name: "Overview" })
     ).toBeVisible();
-    await expect(page.getByText("Repository Specs")).toBeVisible();
+    await expect(page.getByText("GitHub Documents")).toBeVisible();
     await expect(page.getByText(/BAAI\/bge-small-en-v1\.5/)).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "01-overview.png"),
       fullPage: true,
     });
 
-    // 3. Ingest Pipelines & Three-source ingestion
-    await page.getByRole("button", { name: "Ingest Pipelines" }).click();
+    // 3. Data Sources & Three-source ingestion
+    await page.getByRole("button", { name: "Data Sources" }).click();
     await expect(
-      page.getByRole("heading", { name: "Ingest Pipelines" })
+      page.getByRole("heading", { name: "Data Sources" })
     ).toBeVisible();
-    await expect(page.getByText("GitHub Adapter")).toBeVisible();
-    await expect(page.getByText("Teams Adapter")).toBeVisible();
-    await expect(page.getByText("Jira Adapter")).toBeVisible();
-    await page.getByRole("button", { name: "Ingest All Feeds" }).click();
+    await expect(page.getByText("GitHub Connector")).toBeVisible();
+    await expect(page.getByText("Teams Connector")).toBeVisible();
+    await expect(page.getByText("Jira Connector")).toBeVisible();
+    await page.getByRole("button", { name: "Sync All Sources" }).click();
     await expect(
-      page.getByText("Recent Ingestion Batch Summary")
+      page.getByText("Latest Ingestion Job Progress")
     ).toBeVisible({ timeout: 30_000 });
 
-    // 4. Vector Segments
-    await page.getByRole("button", { name: "Vector Segments" }).click();
+    // 4. Chunk Explorer
+    await page.getByRole("button", { name: "Chunk Explorer" }).click();
     await expect(
-      page.getByRole("heading", { name: "Vector Segments" })
+      page.getByRole("heading", { name: "Chunk Explorer" })
     ).toBeVisible();
-    await expect(page.getByText("Raw Artifact Payload").first()).toBeVisible({
+    await expect(page.getByText("Original Source Text").first()).toBeVisible({
       timeout: 15_000,
     });
     await expect(
-      page.getByText("Augmented Vector Input").first()
+      page.getByText("Contextually Enriched Embedding Text").first()
     ).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "03-chunk-explorer.png"),
       fullPage: false,
     });
 
-    // 5. Risk Dossiers
-    await page.getByRole("button", { name: "Risk Dossiers" }).click();
+    // 5. Delivery Episodes
+    await page.getByRole("button", { name: "Delivery Episodes" }).click();
     await expect(
-      page.getByRole("heading", { name: "Risk Dossiers" })
+      page.getByRole("heading", { name: "Delivery Episodes" })
     ).toBeVisible();
     await expect(page.getByText("PAY-104").first()).toBeVisible({
       timeout: 15_000,
     });
     await expect(
-      page.getByText("Projected Bottlenecks & Operator Steps").first()
+      page.getByText("Inferred Risks & Proposed Human Actions").first()
     ).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "05-delivery-episodes.png"),
       fullPage: false,
     });
 
-    // 6. Signal Copilot — Exact Jira lookup bypassing Gemini
-    await page.getByRole("button", { name: "Signal Copilot" }).click();
+    // 6. Ask Sarathi — Exact Jira lookup bypassing Gemini
+    await page.getByRole("button", { name: "Ask Sarathi" }).click();
     await expect(
-      page.getByRole("heading", { name: "Signal Copilot" })
+      page.getByRole("heading", { name: "Ask Sarathi" })
     ).toBeVisible();
     await page
-      .getByRole("button", { name: /Direct Ticket Lookup/i })
+      .getByRole("button", { name: /Exact Jira lookup/i })
       .click();
     await page.getByRole("button", { name: "Submit question" }).click();
     await expect(
-      page.getByText("Direct SQL Route (No LLM)")
+      page.getByText("Exact SQL Lookup (LLM bypassed)")
     ).toBeVisible({ timeout: 20_000 });
 
-    // 7. Signal Copilot — Real Cross-source PAY-104 query with live Gemini
+    // 7. Ask Sarathi — Real Cross-source PAY-104 query with live Gemini
     await page
-      .getByRole("button", { name: /Launch Risk Audit/i })
+      .getByRole("button", { name: /Cross-source: PAY-104/i })
       .click();
     await page.getByRole("button", { name: "Submit question" }).click();
-    await expect(page.getByText("Verified Artifacts").first()).toBeVisible({
+    await expect(page.getByText("Source Citations").first()).toBeVisible({
       timeout: 45_000,
     });
     await expect(page.getByText(/gemini:gemini-3\.5-flash-lite/)).toBeVisible();
@@ -108,7 +108,7 @@ test.describe("Sarathi E2E — Live Backend & Gemini Free Tier", () => {
       page.getByRole("dialog", { name: "Evidence details" })
     ).toBeVisible({ timeout: 10_000 });
     await expect(
-      page.getByText("Artifact Body")
+      page.getByText("Source Excerpt")
     ).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "06-evidence-drawer.png"),
@@ -119,18 +119,18 @@ test.describe("Sarathi E2E — Live Backend & Gemini Free Tier", () => {
       page.getByRole("dialog", { name: "Evidence details" })
     ).toBeHidden();
 
-    // 9. Ranking Trace
+    // 9. Retrieval Inspector
     await page
-      .getByRole("button", { name: /Ranking Trace/i })
+      .getByRole("button", { name: "Retrieval Inspector" })
       .first()
       .click();
     await expect(
-      page.getByRole("heading", { name: "Ranking Trace" })
+      page.getByRole("heading", { name: "Retrieval Inspector" })
     ).toBeVisible();
     await expect(
-      page.getByText("Candidate Funnel & Score Progression")
+      page.getByText("Before-vs-After Candidate Ranking")
     ).toBeVisible();
-    await expect(page.getByText("Lexical (PG FTS)")).toBeVisible();
+    await expect(page.getByText("Lexical Rank (PG FTS)")).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "04-retrieval-inspector.png"),
       fullPage: true,
@@ -341,8 +341,8 @@ test.describe("Sarathi Browser Security & Error-State Matrix", () => {
     });
 
     await page.goto("/");
-    await page.getByRole("button", { name: /Release Operations Lead/i }).click();
-    await page.getByRole("button", { name: "Signal Copilot" }).click();
+    await page.getByRole("button", { name: /Delivery Analyst/i }).click();
+    await page.getByRole("button", { name: "Ask Sarathi" }).click();
 
     // GitHub, Teams, Jira single-source queries + XSS verification
     for (const src of ["github", "teams", "jira"] as const) {
@@ -380,8 +380,8 @@ test.describe("Sarathi Browser Security & Error-State Matrix", () => {
     await expect(page.getByText(/Backend service is unreachable/i)).toBeVisible();
 
     // Sign out & switch to restricted principal (cached state cleared)
-    await page.getByRole("button", { name: "Log out" }).click();
-    await page.getByRole("button", { name: /Compliance & Audit Viewer/i }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: /Security Reader/i }).click();
     await expect(page.getByLabel("Authorized workspace")).toHaveValue(
       "demo-restricted"
     );

@@ -23,6 +23,7 @@ playwright-report/
 test-results/
 
 # Local databases, logs & model caches
+.local/
 pgdata/
 *.log
 *.pid

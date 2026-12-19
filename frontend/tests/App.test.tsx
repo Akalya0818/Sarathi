@@ -23,7 +23,7 @@ describe("Sarathi App component & API error states", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows engine offline error when /api/health/ready fails", async () => {
+  it("shows backend unavailable error when /api/health/ready fails", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
@@ -31,7 +31,7 @@ describe("Sarathi App component & API error states", () => {
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText("Engine offline")).toBeInTheDocument();
+      expect(screen.getByText("Backend unavailable")).toBeInTheDocument();
     });
     expect(screen.getByRole("alert")).toHaveTextContent(/unreachable/i);
   });
@@ -134,18 +134,18 @@ describe("Sarathi App component & API error states", () => {
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText("Release Operations Lead")).toBeInTheDocument();
+      expect(screen.getByText("Delivery Analyst")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText("Release Operations Lead"));
+    fireEvent.click(screen.getByText("Delivery Analyst"));
 
     await waitFor(() => {
-      expect(screen.getByText("Repository Specs")).toBeInTheDocument();
+      expect(screen.getByText("GitHub Documents")).toBeInTheDocument();
     });
     expect(screen.getByText("15")).toBeInTheDocument();
 
-    // Navigate to Signal Copilot and test quota_exhausted + XSS literal rendering
-    fireEvent.click(screen.getByRole("button", { name: "Signal Copilot" }));
+    // Navigate to Ask Sarathi and test quota_exhausted + XSS literal rendering
+    fireEvent.click(screen.getByRole("button", { name: "Ask Sarathi" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit question" }));
 
     await waitFor(() => {

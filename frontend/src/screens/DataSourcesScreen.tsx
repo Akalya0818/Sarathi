@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Loader2,
   RefreshCw,
+  Zap,
 } from "lucide-react";
 import {
   ApiError,
@@ -16,7 +17,11 @@ import {
   type SourceType,
 } from "../api/client";
 import { formatSourceLabel, formatTimestamp } from "../utils/sanitize";
-import { SourceBadge } from "../components/SourceBadge";
+import {
+  getSourceTheme,
+  SourceBadge,
+  SourceIcon,
+} from "../components/SourceBadge";
 
 interface DataSourcesScreenProps {
   token: string;
@@ -24,12 +29,6 @@ interface DataSourcesScreenProps {
   onAuthExpired: () => void;
   onDataUpdated: () => void;
 }
-
-const CONNECTOR_ACCENTS: Record<SourceType, string> = {
-  github: "from-sky-400 to-cyan-400",
-  teams: "from-indigo-400 to-violet-400",
-  jira: "from-amber-400 to-orange-400",
-};
 
 export function DataSourcesScreen({
   token,
@@ -54,7 +53,7 @@ export function DataSourcesScreen({
       if (err instanceof ApiError && err.status === 401) {
         onAuthExpired();
       }
-      setError(err instanceof Error ? err.message : "Failed to load feed adapters");
+      setError(err instanceof Error ? err.message : "Failed to load data sources");
     } finally {
       setLoading(false);
     }
@@ -87,7 +86,7 @@ export function DataSourcesScreen({
       if (err instanceof ApiError && err.status === 401) {
         onAuthExpired();
       }
-      setError(err instanceof Error ? err.message : "Ingest pipeline failed");
+      setError(err instanceof Error ? err.message : "Ingestion failed");
     } finally {
       setIngestingSource(null);
     }
@@ -95,13 +94,16 @@ export function DataSourcesScreen({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/90 bg-slate-900/75 px-6 py-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-white">
-            Ingest Pipelines
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-400">
+            Ingestion Pipeline
+          </p>
+          <h1 className="font-display mt-1 text-3xl font-bold tracking-tight text-white">
+            Data Sources
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Manage feed adapters and trigger incremental workspace indexing.
+            Manage connector telemetry and run authorized workspace synchronizations.
           </p>
         </div>
 
@@ -110,21 +112,23 @@ export function DataSourcesScreen({
             type="button"
             onClick={() => void load()}
             disabled={loading || ingestingSource !== null}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900/80 px-4 py-2 text-xs font-medium text-slate-200 hover:border-cyan-400/50 disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 text-cyan-400 ${loading ? "animate-spin" : ""}`} />
-            Reload
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
           </button>
           <button
             type="button"
             onClick={() => void handleIngest(["github", "teams", "jira"], "all")}
             disabled={ingestingSource !== null}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.2)] transition hover:brightness-110 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-indigo-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_0_20px_-6px_rgba(34,211,238,0.65)] transition-transform hover:scale-[1.02] disabled:opacity-50"
           >
-            {ingestingSource === "all" && (
+            {ingestingSource === "all" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Zap className="h-3.5 w-3.5" />
             )}
-            Ingest All Feeds
+            Sync All Sources
           </button>
         </div>
       </div>
@@ -132,140 +136,156 @@ export function DataSourcesScreen({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
+          className="flex items-start gap-2.5 rounded-2xl border border-rose-500/35 bg-rose-500/12 p-4 text-sm text-rose-200"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Horizontal Connector Strips */}
+      <div className="space-y-4">
         {sources.map((src) => {
           const isLiveUnverified = src.mode === "live_unverified";
-          const accent = CONNECTOR_ACCENTS[src.source_type] ?? "from-cyan-400 to-indigo-400";
+          const theme = getSourceTheme(src.source_type);
+          const syncState = src.last_error
+            ? "Error"
+            : src.record_count > 0
+            ? "Synchronized"
+            : "Not ingested";
+
           return (
-            <div
+            <section
               key={src.source_type}
-              className="relative flex flex-col justify-between space-y-5 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-6"
+              className={`glass-panel glass-panel-hover flex flex-col gap-5 rounded-3xl border-l-4 p-5 lg:flex-row lg:items-center lg:justify-between ${theme.accentBorder}`}
             >
-              <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${accent}`} />
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <SourceBadge sourceType={src.source_type} />
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${
-                      isLiveUnverified
-                        ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    }`}
-                  >
-                    {src.mode === "fixture" ? "local" : src.mode}
-                  </span>
+              <div className="flex items-center gap-4">
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${theme.softBg}`}
+                >
+                  <SourceIcon sourceType={src.source_type} className={`h-5 w-5 ${theme.icon}`} />
                 </div>
-
-                <h2 className="font-display text-lg font-semibold text-white">
-                  {formatSourceLabel(src.source_type)} Adapter
-                </h2>
-
-                <dl className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 p-4 text-xs text-slate-400">
-                  <div className="flex justify-between">
-                    <dt>Indexed records</dt>
-                    <dd className="font-mono font-semibold text-white">{src.record_count}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt>Last completed run</dt>
-                    <dd className="text-slate-200">
-                      {formatTimestamp(src.last_success_at)}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt>Schedule</dt>
-                    <dd className="text-slate-200">
-                      {src.enabled === false
-                        ? "Disabled"
-                        : src.next_run_at
-                        ? formatTimestamp(src.next_run_at)
-                        : "On-demand"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt>Feed health</dt>
-                    <dd
-                      className={`font-semibold ${
-                        src.last_error
-                          ? "text-rose-400"
-                          : src.record_count > 0
-                          ? "text-emerald-300"
-                          : "text-slate-300"
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-lg font-semibold text-white">
+                      {formatSourceLabel(src.source_type)} Connector
+                    </h2>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+                        isLiveUnverified
+                          ? "border-amber-400/35 bg-amber-500/12 text-amber-200"
+                          : "border-teal-400/35 bg-teal-500/12 text-teal-200"
                       }`}
                     >
-                      {src.last_error
-                        ? "Fault"
-                        : src.record_count > 0
-                        ? "Active"
-                        : "Awaiting ingest"}
-                    </dd>
+                      {src.mode === "fixture" ? "local" : src.mode}
+                    </span>
                   </div>
-                </dl>
+                  <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        src.last_error
+                          ? "bg-rose-400"
+                          : src.record_count > 0
+                          ? "bg-teal-400 animate-pulse"
+                          : "bg-slate-600"
+                      }`}
+                    />
+                    <span>{syncState}</span>
+                    <span className="text-slate-600">·</span>
+                    <SourceBadge sourceType={src.source_type} />
+                  </div>
+                </div>
+              </div>
 
+              <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-xl">
+                <div className="rounded-2xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Records
+                  </div>
+                  <div className="font-display mt-0.5 text-xl font-bold text-white">
+                    {src.record_count}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Last Sync
+                  </div>
+                  <div className="mt-1 truncate text-xs font-medium text-slate-200">
+                    {formatTimestamp(src.last_success_at)}
+                  </div>
+                </div>
+                <div className="col-span-2 rounded-2xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5 sm:col-span-1">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Schedule
+                  </div>
+                  <div className="mt-1 truncate text-xs font-medium text-slate-200">
+                    {src.enabled === false
+                      ? "Disabled"
+                      : src.next_run_at
+                      ? formatTimestamp(src.next_run_at)
+                      : "Manual"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 lg:w-44">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleIngest([src.source_type], src.source_type)
+                  }
+                  disabled={ingestingSource !== null}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-4 py-2.5 text-xs font-semibold text-slate-100 transition-colors hover:border-cyan-400/50 hover:text-cyan-200 disabled:opacity-50"
+                >
+                  {ingestingSource === src.source_type && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-400" />
+                  )}
+                  Sync {formatSourceLabel(src.source_type)}
+                </button>
                 {src.last_error && (
-                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-200">
                     {src.last_error}
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  void handleIngest([src.source_type], src.source_type)
-                }
-                disabled={ingestingSource !== null}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-cyan-500/40 hover:bg-slate-800 hover:text-white disabled:opacity-50"
-              >
-                {ingestingSource === src.source_type && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-400" />
-                )}
-                Run {formatSourceLabel(src.source_type)} Ingest
-              </button>
-            </div>
+            </section>
           );
         })}
       </div>
 
       {lastJobs.length > 0 && (
-        <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
+        <div className="glass-panel rounded-3xl p-6 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            Recent Ingestion Batch Summary
+            <CheckCircle2 className="h-4 w-4 text-teal-400" />
+            <span className="font-display">Latest Ingestion Job Telemetry</span>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
-                  <th className="px-4 py-3 font-medium">Feed</th>
-                  <th className="px-4 py-3 font-medium">Source Mode</th>
-                  <th className="px-4 py-3 font-medium">State</th>
+          <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-[#060911]">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Source</th>
+                  <th className="px-4 py-3 font-medium">Mode</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 font-medium">Records</th>
-                  <th className="px-4 py-3 font-medium">Revisions Added</th>
-                  <th className="px-4 py-3 font-medium">Archived</th>
+                  <th className="px-4 py-3 font-medium">New Revs</th>
+                  <th className="px-4 py-3 font-medium">Tombstones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-800/70 text-slate-200">
                 {lastJobs.map((j) => {
                   const detail = jobDetails[j.job_id];
                   return (
                     <tr key={j.job_id} className="hover:bg-slate-900/50">
-                      <td className="px-4 py-3 font-semibold text-white capitalize">
+                      <td className="px-4 py-3 font-semibold capitalize text-white">
                         {j.source_type}
                       </td>
-                      <td className="px-4 py-3 font-mono text-slate-300">{j.mode}</td>
-                      <td className="px-4 py-3 text-emerald-300">
+                      <td className="px-4 py-3 text-slate-400">{j.mode}</td>
+                      <td className="px-4 py-3 text-teal-300">
                         {detail?.status ?? j.status}
                       </td>
-                      <td className="px-4 py-3 font-mono text-slate-200">{j.total_records}</td>
-                      <td className="px-4 py-3 font-mono text-cyan-300">{j.new_revisions}</td>
-                      <td className="px-4 py-3 font-mono text-slate-300">{j.tombstoned_records}</td>
+                      <td className="px-4 py-3">{j.total_records}</td>
+                      <td className="px-4 py-3 text-cyan-300">{j.new_revisions}</td>
+                      <td className="px-4 py-3 text-slate-400">{j.tombstoned_records}</td>
                     </tr>
                   );
                 })}
